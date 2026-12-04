@@ -57,6 +57,8 @@
       sources.mesures = paquet.mesures || [];
       sources.actions = paquet.actions || [];
       sources.decisions = paquet.decisions || [];
+      // Base « Jalons » (plan daté de chaque projet), ajoutée le 04/12/2026 pour la page « Plan et actions ».
+      sources.jalons = paquet.jalons || [];
       sources.suivi = paquet.suivi ? [paquet.suivi] : [];
       // Audience des sites (Plausible jour par jour, via le relais), ajoutée le 17/11/2026.
       sources.audience = paquet.audience ? [paquet.audience] : [];

@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 // Réglages propres à chaque propriétaire : vides s'ils manquent, pour ne jamais garder ceux de l'original.
 export const PERSONNELS = ['ORIGINES', 'JETON_EMPREINTE', 'NOTION_SOURCE', 'NOTION_RAPPORTS', 'NOTION_MESURES', 'NOTION_ACTIONS',
-  'NOTION_DECISIONS', 'NOTION_REVENUS', 'PAYHIP_PROJET', 'PLAUSIBLE_SITES', 'GITHUB_PROPRIETAIRE', 'GITHUB_DEPOTS'];
+  'NOTION_DECISIONS', 'NOTION_REVENUS', 'NOTION_JALONS', 'PAYHIP_PROJET', 'PLAUSIBLE_SITES', 'GITHUB_PROPRIETAIRE', 'GITHUB_DEPOTS'];
 // Réglages communs : ceux de l'original sauf si la copie en donne un.
 export const FACULTATIFS = ['IA_FOURNISSEUR', 'IA_MODELE', 'IA_MODELE_SECOURS', 'IA_URL', 'MAX_TOKENS', 'PLAUSIBLE_URL'];
 export const NOM_RELAIS = 'geri-ia';

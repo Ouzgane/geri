@@ -1,4 +1,4 @@
-// Les six bases Notion du pilotage, telles que le relais les lit et les écrit (relais/src/notion.js).
+// Les sept bases Notion du pilotage, telles que le relais les lit et les écrit (relais/src/notion.js).
 // Sert à l'installation d'une copie de GERI (outils/installer.mjs) : les bases sont créées sous la
 // page « Pilotage des projets » avec exactement ces noms de propriétés.
 
@@ -133,6 +133,20 @@ export const BASES = [
       Source: choix(['Payhip (automatique)', 'green'], ['Saisie', 'gray']),
       'Réf transaction': texte,
       'État': choix(['Encaissé', 'green'], ['Remboursé', 'red']),
+      Note: texte,
+    }),
+  },
+  {
+    cle: 'NOTION_JALONS',
+    titre: 'Jalons',
+    description: 'Le plan daté de chaque projet, pour la page « Plan et actions » du site. Une ligne par jalon (une date), période (date de début et date de fin) ou phase en cours (État « En cours », fin non datée). Un jalon à venir sans date va dans la colonne « Sans date ». Tenue par le rapport du matin à partir du plan global des fiches.',
+    proprietes: (projets) => ({
+      Jalon: { title: {} },
+      Projet: lien(projets),
+      'Projet id': texte,
+      Date: date,
+      'État': choix(['À venir', 'blue'], ['En cours', 'yellow'], ['Fait', 'green'], ['Décalé', 'orange'], ['Abandonné', 'gray']),
+      Source: texte,
       Note: texte,
     }),
   },

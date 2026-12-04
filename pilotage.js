@@ -349,8 +349,118 @@
     return new Set(String(actuelles || '').split(/\n+/).map((s) => s.trim()).filter((s) => s && !avant.has(normAlerte(s))));
   }
 
+  // ── Plan et actions à venir (page « Plan et actions » du site) ───────────────
+  // Jalons de la base « Jalons » : un jour (jalon), un début et une fin (période), une phase
+  // « En cours » sans fin datée, ou rien (pas encore daté).
+  const RANG_DECISION = { 'Accélérer': 0, 'Maintenir': 1, 'À arbitrer': 2, 'Mettre en pause': 4, 'Arrêter': 5 };
+  const rangDecision = (d) => (d in RANG_DECISION ? RANG_DECISION[d] : 3);
+  const lundi = (d) => ajouterJours(d, -((new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay() + 6) % 7));
+  const parDebut = (a, b) => String(a.debut || '').localeCompare(String(b.debut || '')) || String(a.titre).localeCompare(String(b.titre));
+
+  // Vue macro : une ligne par projet, sur « semaines » semaines à partir du lundi de la semaine en cours.
+  // Un projet Actif ou Accéléré a toujours sa ligne ; les autres seulement s'ils ont des jalons.
+  function plan(projets, jalons, actions, { jour = aujourdhui(), semaines = 13 } = {}) {
+    const debut = lundi(jour), fin = ajouterJours(debut, semaines * 7 - 1);
+    const nom = nomDe(projets);
+    const parProjet = new Map();
+    for (const j of jalons || []) {
+      if (!j || !j.titre || !j.projet_id || j.etat === 'Abandonné') continue;
+      if (!parProjet.has(j.projet_id)) parProjet.set(j.projet_id, []);
+      parProjet.get(j.projet_id).push(j);
+    }
+    const aFaire = new Map();
+    for (const a of actions || []) if (a && a.statut === 'À faire' && a.projet_id) aFaire.set(a.projet_id, (aFaire.get(a.projet_id) || 0) + 1);
+    const couloirs = [], autres = [];
+    for (const p of projets || []) {
+      if (!p || !p.id || p.statut === 'Arrêté' || p.decision === 'Arrêter') continue;
+      const av = Number(p.avancement);
+      const c = {
+        id: p.id, nom: nom(p.id), decision: p.decision || null, statut: p.statut || null, etape: p.etape || null,
+        avancement: p.avancement !== null && p.avancement !== undefined && p.avancement !== '' && Number.isFinite(av) ? av : null,
+        prochaine_etape: p.prochaine_etape || '', actions: aFaire.get(p.id) || 0,
+        periodes: [], jalons: [], phases: [], sans_date: [], au_dela: [],
+      };
+      for (const j of parProjet.get(p.id) || []) {
+        const d = valide(j.debut) ? j.debut : null, f = valide(j.fin) && valide(j.debut) && j.fin >= j.debut ? j.fin : null;
+        const e = { id: j.id || null, titre: j.titre, etat: j.etat || 'À venir', debut: d, fin: f, source: j.source || '', url: j.url || null };
+        if (d && f) {
+          if (f >= debut && d <= fin) c.periodes.push(e);
+          else if (d > fin && e.etat !== 'Fait') c.au_dela.push(e);
+        } else if (e.etat === 'En cours') c.phases.push(e);
+        else if (d) {
+          if (d >= debut && d <= fin) c.jalons.push(e);
+          else if (d > fin && e.etat !== 'Fait') c.au_dela.push(e);
+        } else if (e.etat !== 'Fait') c.sans_date.push(e);
+      }
+      for (const k of ['periodes', 'jalons', 'phases', 'au_dela']) c[k].sort(parDebut);
+      const visible = c.periodes.length + c.jalons.length + c.phases.length + c.sans_date.length + c.au_dela.length > 0;
+      (p.statut === 'Actif' || p.statut === 'Accéléré' || visible ? couloirs : autres).push(c);
+    }
+    const ordre = (a, b) => rangDecision(a.decision) - rangDecision(b.decision) || (b.avancement ?? -1) - (a.avancement ?? -1) || String(a.nom).localeCompare(String(b.nom));
+    couloirs.sort(ordre);
+    autres.sort(ordre);
+    return { jour, debut, fin, jours: semaines * 7, semaines: Array.from({ length: semaines }, (_, k) => ajouterJours(debut, 7 * k)), couloirs, autres };
+  }
+
+  // Vue micro : les actions datées et les jalons, du retard à « plus tard » ; puis les actions sans date.
+  function fil(actions, jalons, projets, { jour = aujourdhui() } = {}) {
+    const nom = nomDe(projets);
+    const l = liste(actions, projets, { jour });
+    const items = [];
+    for (const a of l) if (valide(a.echeance)) items.push({ ...a, type: 'action', date: a.echeance });
+    for (const j of jalons || []) {
+      if (!j || !j.titre || j.etat === 'Abandonné' || j.etat === 'Fait') continue;
+      const base = { type: 'jalon', id: j.id || null, titre: j.titre, projet_id: j.projet_id || null, projet_nom: nom(j.projet_id), etat: j.etat || 'À venir', url: j.url || null, source: j.source || '' };
+      if (valide(j.debut) && valide(j.fin) && j.fin >= j.debut) {
+        if (j.debut >= jour) items.push({ ...base, date: j.debut, fin: j.fin, moment: 'debut' });
+        else if (j.fin >= jour) items.push({ ...base, date: j.fin, debut: j.debut, moment: 'fin' });
+      } else if (valide(j.debut) && j.debut >= jour && j.etat !== 'En cours') items.push({ ...base, date: j.debut, moment: 'jour' });
+    }
+    const dimanche = ajouterJours(lundi(jour), 6), lundiSuivant = ajouterJours(dimanche, 1), dimancheSuivant = ajouterJours(dimanche, 7);
+    const groupes = [
+      { cle: 'retard', titre: 'En retard', items: [] },
+      { cle: 'auj', titre: 'Aujourd’hui', du: jour, items: [] },
+      { cle: 'demain', titre: 'Demain', du: ajouterJours(jour, 1), items: [] },
+      { cle: 'semaine', titre: 'Cette semaine', du: ajouterJours(jour, 2), au: dimanche, items: [] },
+      { cle: 'prochaine', titre: 'Semaine prochaine', du: lundiSuivant, au: dimancheSuivant, items: [] },
+      { cle: 'plus_tard', titre: 'Plus tard', du: ajouterJours(dimancheSuivant, 1), items: [] },
+    ];
+    const g = Object.fromEntries(groupes.map((x) => [x.cle, x]));
+    for (const it of items) {
+      const n = jours(jour, it.date);
+      if (it.type === 'action' && it.retard > 0) g.retard.items.push(it);
+      else if (n < 0) continue;
+      else if (n === 0) g.auj.items.push(it);
+      else if (n === 1) g.demain.items.push(it);
+      else if (it.date <= dimanche) g.semaine.items.push(it);
+      else if (it.date <= dimancheSuivant) g.prochaine.items.push(it);
+      else g.plus_tard.items.push(it);
+    }
+    const parImpact = (x, y) => (QUI[x.qui] ?? 3) - (QUI[y.qui] ?? 3) || (IMPACT[x.impact] ?? 4) - (IMPACT[y.impact] ?? 4);
+    g.retard.items.sort((x, y) => y.retard - x.retard || parImpact(x, y) || String(x.titre).localeCompare(String(y.titre)));
+    for (const x of groupes.slice(1)) x.items.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === 'action' ? -1 : 1) || parImpact(a, b) || String(a.titre).localeCompare(String(b.titre)));
+    const sansDate = new Map();
+    for (const a of l) {
+      if (valide(a.echeance)) continue;
+      const k = a.projet_id || '';
+      if (!sansDate.has(k)) sansDate.set(k, { projet_id: a.projet_id || null, projet_nom: a.projet_nom, actions: [] });
+      sansDate.get(k).actions.push(a);
+    }
+    const sans_date = [...sansDate.values()].sort((a, b) => b.actions.length - a.actions.length || String(a.projet_nom).localeCompare(String(b.projet_nom)));
+    const dans7 = items.filter((it) => it.type === 'action' && !(it.retard > 0) && jours(jour, it.date) >= 1 && jours(jour, it.date) <= 7).length;
+    const prochain = items.filter((it) => it.type === 'jalon' && it.moment !== 'fin' && it.date >= jour).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+    return {
+      jour, groupes: groupes.filter((x) => x.items.length), sans_date,
+      resume: {
+        total: l.length, en_retard: g.retard.items.length, aujourdhui: g.auj.items.filter((x) => x.type === 'action').length,
+        sept_jours: dans7, sans_date: sans_date.reduce((t, x) => t + x.actions.length, 0),
+        prochain_jalon: prochain ? { titre: prochain.titre, date: prochain.date, projet_nom: prochain.projet_nom, dans: jours(jour, prochain.date) } : null,
+      },
+    };
+  }
+
   const api = { aujourdhui, jours, ajouterJours, liste, faites, resumeListe, traction, gouvernance, simuler, sources, fusionnerRevenus, alertesNouvelles, ouvert, enAttente,
-    audience, variation, jourCourt, moisLong };
+    audience, variation, jourCourt, moisLong, plan, fil, lundi };
   racine.PILOTAGE_CALCULS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

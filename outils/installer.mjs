@@ -245,7 +245,7 @@ export async function installer({ racine = '.', env = process.env, fetchImpl = f
   if (env.PAGE_NOTION && !page) throw new Error('Lien de la page Notion illisible : copie le lien de la page (menu ••• → Copier le lien).');
   if (env.NOTION_CLE && page) {
     notion = await preparerNotion({ cleNotion: env.NOTION_CLE, page, connus: base, fetchImpl, journal });
-    resume.push(notion.creees.length ? `Notion : ${notion.creees.length} base(s) créée(s) sous ta page (${notion.creees.join(', ')}).` : 'Notion : les six bases étaient déjà là.');
+    resume.push(notion.creees.length ? `Notion : ${notion.creees.length} base(s) créée(s) sous ta page (${notion.creees.join(', ')}).` : 'Notion : les bases du pilotage étaient déjà là.');
   } else if (page && !env.NOTION_CLE) {
     resume.push('Notion pas encore branché : ajoute le secret NOTION_CLE, puis relance ce workflow.');
   } else if (!CLES_NOTION.every((k) => base[k])) {

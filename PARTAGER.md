@@ -34,7 +34,7 @@ Il chiffre tes données de départ et ouvre l'accès à l'assistante. Il ne quit
 
 ## 3. Préparer Notion
 
-1. Dans Notion, crée une page vide nommée **Pilotage des projets**. Tes six bases y seront créées.
+1. Dans Notion, crée une page vide nommée **Pilotage des projets**. Tes sept bases y seront créées.
 2. Va sur [notion.so/profile/integrations](https://www.notion.so/profile/integrations) → **New integration**. Donne-lui un nom (par exemple « Geri »), choisis ton espace de travail et le type **Internal**.
 3. Dans **Capabilities**, coche **Read content**, **Update content** et **Insert content**, puis enregistre.
 4. Copie l'**Internal Integration Secret** et crée le secret GitHub **`NOTION_CLE`** avec cette valeur.
@@ -55,7 +55,7 @@ Onglet **Actions** → **Installer GERI** → **Run workflow**. Colle le lien de
 
 En deux minutes environ, le workflow :
 
-- crée sous ta page Notion les six bases du pilotage (Projets, Rapports du matin, Mesures, Actions, Décisions, Revenus), avec une fiche « Projet exemple » ;
+- crée sous ta page Notion les sept bases du pilotage (Projets, Rapports du matin, Mesures, Actions, Décisions, Revenus, Jalons), avec une fiche « Projet exemple » ;
 - écrit tes réglages dans le dossier `perso/` de ta copie (adresse de ton site, empreinte de ton mot de passe, identifiants de tes bases) ;
 - chiffre des données de départ avec ton mot de passe ;
 - lance le workflow **Relais IA**, qui déploie ton assistante sur Cloudflare et branche ton site dessus.

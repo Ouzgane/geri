@@ -109,13 +109,13 @@ test('lien de page Notion, adresse du site, site.js', () => {
   assert.equal(relaisDeSiteJs(sed), 'https://neuf.workers.dev');
 });
 
-test('Notion : six bases créées sous la page, reliées à Projets, puis une fiche d’exemple', async () => {
+test('Notion : sept bases créées sous la page, reliées à Projets, puis une fiche d’exemple', async () => {
   const { appels, fetchImpl } = fauxNotion();
   const ids = await preparerNotion({ cleNotion: 'secret', page: 'page-1', fetchImpl });
-  assert.deepEqual(ids, { NOTION_SOURCE: 'ds1', NOTION_RAPPORTS: 'ds2', NOTION_MESURES: 'ds3', NOTION_ACTIONS: 'ds4', NOTION_DECISIONS: 'ds5', NOTION_REVENUS: 'ds6',
-    creees: ['Projets', 'Rapports du matin', 'Mesures', 'Actions', 'Décisions', 'Revenus'] });
+  assert.deepEqual(ids, { NOTION_SOURCE: 'ds1', NOTION_RAPPORTS: 'ds2', NOTION_MESURES: 'ds3', NOTION_ACTIONS: 'ds4', NOTION_DECISIONS: 'ds5', NOTION_REVENUS: 'ds6', NOTION_JALONS: 'ds7',
+    creees: ['Projets', 'Rapports du matin', 'Mesures', 'Actions', 'Décisions', 'Revenus', 'Jalons'] });
   const creations = appels.filter((a) => a.chemin === '/databases');
-  assert.equal(creations.length, 6);
+  assert.equal(creations.length, 7);
   assert.equal(appels[0].entetes['Notion-Version'], '2025-09-03');
   for (const c of creations) {
     assert.deepEqual(c.corps.parent, { type: 'page_id', page_id: 'page-1' });

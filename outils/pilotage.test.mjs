@@ -167,3 +167,75 @@ test('audience : sans historique, relevés de Mesures ; site sans mesure signal�
   assert.equal(P.variation(5, null), null);
   assert.equal(P.audience({}, { jour: '2026-11-17' }).source, null);
 });
+
+// ── Plan et actions à venir ────────────────────────────────────────────────
+const AUJ = '2026-12-04'; // un vendredi
+const projetsPlan = [
+  { id: 'kitvital', projet: 'KitVital', statut: 'Accéléré', decision: 'Accélérer', avancement: 70 },
+  { id: 'videos-ia', projet: 'Vidéos IA', statut: 'Accéléré', decision: 'Accélérer', avancement: 50 },
+  { id: 'growth-hiring', projet: 'Growth Hiring', statut: 'Actif', decision: 'À arbitrer', avancement: 30 },
+  { id: 'enage-cars', projet: 'Enage Cars', statut: 'Actif', decision: 'Maintenir', avancement: 38 },
+  { id: 'trader5', projet: 'Trader 5.0', statut: 'En pause', decision: 'Mettre en pause', avancement: 35 },
+  { id: 'ancien', projet: 'Ancien', statut: 'Arrêté', decision: 'Arrêter', avancement: 10 },
+];
+const jalonsPlan = [
+  { id: 'j1', titre: 'Passage en clients réels', projet_id: 'videos-ia', debut: '2026-12-03', fin: '2027-01-31', etat: 'En cours' },
+  { id: 'j2', titre: 'Ouverture aux fondateurs', projet_id: 'videos-ia', debut: '2026-12-15', etat: 'À venir' },
+  { id: 'j3', titre: 'Première vidéo publiée', projet_id: 'videos-ia', debut: '2026-12-10', etat: 'À venir' },
+  { id: 'j4', titre: 'Test Meta', projet_id: 'kitvital', debut: '2026-12-02', fin: '2026-12-08', etat: 'En cours' },
+  { id: 'j5', titre: 'Acquisition', projet_id: 'kitvital', etat: 'En cours' },
+  { id: 'j6', titre: '3 ventes Amazon', projet_id: 'kitvital', debut: '2027-05-02', etat: 'À venir' },
+  { id: 'j7', titre: 'Revue de ta décision', projet_id: 'growth-hiring', debut: '2026-12-17', etat: 'À venir' },
+  { id: 'j8', titre: 'Décision d’achat', projet_id: 'growth-hiring', etat: 'À venir' },
+  { id: 'j9', titre: 'Déjà fait', projet_id: 'kitvital', debut: '2026-12-01', etat: 'Fait' },
+  { id: 'j10', titre: 'Abandonné', projet_id: 'enage-cars', debut: '2026-12-20', etat: 'Abandonné' },
+  { id: 'j11', titre: 'Mesure du test', projet_id: 'kitvital', debut: '2026-12-05', etat: 'À venir' },
+];
+const actionsPlan = [
+  { id: 'a1', titre: 'Dépôt légal BnF', projet_id: 'kitvital', qui: 'Toi', impact: 'Obligation', statut: 'À faire', echeance: '2026-11-12' },
+  { id: 'a2', titre: 'Proposition financière', projet_id: 'growth-hiring', qui: 'Toi', impact: 'Revenu', statut: 'À faire', echeance: '2026-11-24' },
+  { id: 'a3', titre: 'Publication intégrée', projet_id: 'videos-ia', qui: 'Toi', impact: 'Revenu', statut: 'À faire', echeance: '2026-12-04' },
+  { id: 'a4', titre: 'Cible prioritaire', projet_id: 'videos-ia', qui: 'Toi', impact: 'Décision', statut: 'À faire', echeance: '2026-12-05' },
+  { id: 'a5', titre: 'Paiement Stripe', projet_id: 'videos-ia', qui: 'Toi', impact: 'Revenu', statut: 'À faire', echeance: '2026-12-09' },
+  { id: 'a6', titre: 'Trois vérifications', projet_id: 'enage-cars', qui: 'Toi', impact: 'Vérification', statut: 'À faire' },
+  { id: 'a7', titre: 'Date de reprise', projet_id: 'trader5', qui: 'Toi', impact: 'Décision', statut: 'À faire' },
+  { id: 'a8', titre: 'Questions au comptable', projet_id: 'enage-cars', qui: 'Toi', impact: 'Vérification', statut: 'À faire' },
+  { id: 'a9', titre: 'Déjà faite', projet_id: 'kitvital', qui: 'Toi', impact: 'Revenu', statut: 'Fait', echeance: '2026-12-04' },
+];
+
+test('plan : fenêtre de 13 semaines, couloirs et classement des jalons', () => {
+  const p = P.plan(projetsPlan, jalonsPlan, actionsPlan, { jour: AUJ });
+  assert.equal(p.debut, '2026-11-30');
+  assert.equal(p.fin, '2027-02-28');
+  assert.equal(p.semaines.length, 13);
+  // Accélérer d'abord (par avancement), puis Maintenir, À arbitrer ; Trader 5.0 (en pause, sans jalon) à part ; Arrêté écarté.
+  assert.deepEqual(p.couloirs.map((c) => c.id), ['kitvital', 'videos-ia', 'enage-cars', 'growth-hiring']);
+  assert.deepEqual(p.autres.map((c) => c.id), ['trader5']);
+  const kv = p.couloirs[0], v = p.couloirs[1], gh = p.couloirs[3];
+  assert.deepEqual(kv.periodes.map((x) => x.titre), ['Test Meta']);
+  assert.deepEqual(kv.phases.map((x) => x.titre), ['Acquisition']);
+  assert.deepEqual(kv.jalons.map((x) => x.titre), ['Déjà fait', 'Mesure du test']);
+  assert.deepEqual(kv.au_dela.map((x) => x.titre), ['3 ventes Amazon']);
+  assert.deepEqual(v.jalons.map((x) => x.debut), ['2026-12-10', '2026-12-15']);
+  assert.deepEqual(gh.sans_date.map((x) => x.titre), ['Décision d’achat']);
+  assert.equal(p.couloirs[2].jalons.length, 0, 'un jalon abandonné ne s’affiche pas');
+  assert.equal(kv.actions, 1);
+});
+
+test('fil : du retard à plus tard, puis les actions sans date', () => {
+  const f = P.fil(actionsPlan, jalonsPlan, projetsPlan, { jour: AUJ });
+  const vue = Object.fromEntries(f.groupes.map((g) => [g.cle, g.items.map((x) => x.titre)]));
+  assert.deepEqual(vue.retard, ['Dépôt légal BnF', 'Proposition financière']);
+  assert.deepEqual(vue.auj, ['Publication intégrée']);
+  assert.deepEqual(vue.demain, ['Cible prioritaire', 'Mesure du test']);
+  assert.equal(vue.semaine, undefined, 'vendredi : rien entre après-demain et dimanche');
+  assert.deepEqual(vue.prochaine, ['Test Meta', 'Paiement Stripe', 'Première vidéo publiée']);
+  assert.deepEqual(vue.plus_tard, ['Ouverture aux fondateurs', 'Revue de ta décision', 'Passage en clients réels', '3 ventes Amazon']);
+  const finMeta = f.groupes.find((g) => g.cle === 'prochaine').items[0];
+  assert.equal(finMeta.moment, 'fin');
+  assert.deepEqual(f.sans_date.map((g) => [g.projet_id, g.actions.length]), [['enage-cars', 2], ['trader5', 1]]);
+  assert.deepEqual(f.resume, { total: 8, en_retard: 2, aujourdhui: 1, sept_jours: 2, sans_date: 3,
+    prochain_jalon: { titre: 'Mesure du test', date: '2026-12-05', projet_nom: 'KitVital', dans: 1 } });
+  // Les références sont celles de « Ta liste ».
+  assert.ok(f.groupes[0].items.every((a) => /^A\d+$/.test(a.ref)));
+});

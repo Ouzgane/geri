@@ -1,5 +1,5 @@
 // Notion : lectures pour le site et écritures confirmées (page « Pilotage des projets »).
-// Bases : Projets, Rapports du matin, Mesures, Actions, Décisions et Revenus.
+// Bases : Projets, Rapports du matin, Mesures, Actions, Décisions, Revenus et Jalons.
 // Seuls les champs que l'utilisateur pilote sont modifiables depuis Geri ; les ventes Payhip
 // et les relevés d'audience sont écrits par le relais lui-même.
 
@@ -267,6 +267,22 @@ export async function lireDecisions(env) {
       bilan: L.t('Bilan'), source: L.choix('Source'),
     };
   }).filter((d) => d.date);
+}
+
+// Jalons datés du plan de chaque projet (page « Plan et actions » du site) : un jour pour un jalon,
+// début et fin pour une période, pas de date pour ce qui n'est pas encore daté.
+export async function lireJalons(env) {
+  const pages = await interroger(env, env.NOTION_JALONS, { sorts: [{ property: 'Date', direction: 'ascending' }] }, { pages: 3, quoi: 'La base Jalons' });
+  return pages.map((page) => {
+    const pr = page.properties || {};
+    const L = lire(pr);
+    const d = pr.Date && pr.Date.date;
+    return {
+      id: page.id, url: page.url, titre: L.t('Jalon'), projet_id: L.t('Projet id').toLowerCase() || null,
+      debut: L.date('Date'), fin: d && d.end ? String(d.end).slice(0, 10) : null,
+      etat: L.choix('État'), source: L.t('Source'), note: L.t('Note'),
+    };
+  }).filter((j) => j.titre && j.etat !== 'Abandonné');
 }
 
 export async function lireRevenus(env) {
