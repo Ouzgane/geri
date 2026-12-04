@@ -151,7 +151,11 @@ dash.draw('plan-macro', (n) => {
     const sd = el('div', 'pa-col-sd');
     if (c.sans_date.length) {
       const ul = el('ul', 'pa-sd');
-      c.sans_date.forEach((x) => { const li = el('li', null, x.titre); if (x.source) li.title = x.source; ul.append(li); });
+      c.sans_date.forEach((x) => {
+        const li = el('li');
+        li.append(titreOuvrant({ ...x, type: 'jalon', projet_id: c.id, projet_nom: c.nom }));
+        ul.append(li);
+      });
       sd.append(ul);
     } else sd.append(el('span', 'pa-rien', '—'));
     ligne.append(col, piste, sd);
@@ -209,10 +213,12 @@ dash.draw('plan-macro', (n) => {
       b.style.borderColor = couleur;
       b.style.background = `color-mix(in srgb, ${couleur} 26%, transparent)`;
       b.title = `${x.titre}, du ${PA.jjmm(x.debut)} au ${PA.jjmm(x.fin)} (${x.etat})${x.source ? '\n' + x.source : ''}`;
+      b.classList.add('ad-cliquable');
+      b.addEventListener('click', () => ouvrirDetail({ ...x, type: 'jalon', projet_id: c.id, projet_nom: c.nom }));
       const texte = `${x.titre}`;
       const gPx = (g / 100) * W, besoin = PA.largeur(texte, '11px ui-sans-serif, system-ui, sans-serif') + 14;
       if (((d - g) / 100) * W >= besoin && !xJalons.some((xj) => xj >= gPx - 8 && xj <= gPx + besoin + 8)) b.textContent = texte;
-      else etiquettes.push({ x: (g / 100) * W, texte: `${PA.jjmm(x.debut)}→${PA.jjmm(x.fin)} ${PA.court(x.titre, 40)}`, couleur, titre: b.title });
+      else etiquettes.push({ x: (g / 100) * W, texte: `${PA.jjmm(x.debut)}→${PA.jjmm(x.fin)} ${PA.court(x.titre, 40)}`, couleur, titre: b.title, ouvrir: () => ouvrirDetail({ ...x, type: 'jalon', projet_id: c.id, projet_nom: c.nom }) });
       piste.append(b);
     }
     const hauteurBarres = Math.max(1, rangees.length) * 24;
@@ -223,8 +229,11 @@ dash.draw('plan-macro', (n) => {
       j.style.top = (y + 4) + 'px';
       j.style.setProperty('--c', couleur);
       j.title = `${PA.jjmmaa(x.debut)} : ${x.titre} (${x.etat})${x.source ? '\n' + x.source : ''}`;
+      const ouvrir = () => ouvrirDetail({ ...x, type: 'jalon', projet_id: c.id, projet_nom: c.nom });
+      j.classList.add('ad-cliquable');
+      j.addEventListener('click', ouvrir);
       piste.append(j);
-      etiquettes.push({ x: (pos / 100) * W, texte: `${PA.jjmm(x.debut)} ${PA.court(x.titre, 44)}${x.etat === 'Fait' ? ' ✓' : ''}`, couleur, titre: j.title, date: PA.jjmm(x.debut) });
+      etiquettes.push({ x: (pos / 100) * W, texte: `${PA.jjmm(x.debut)} ${PA.court(x.titre, 44)}${x.etat === 'Fait' ? ' ✓' : ''}`, couleur, titre: j.title, date: PA.jjmm(x.debut), ouvrir });
     }
     etiquettes.sort((a, b) => a.x - b.x);
     const rangs = etiquettesSansChevauchement(etiquettes, W);
@@ -237,6 +246,7 @@ dash.draw('plan-macro', (n) => {
         t.append(b, document.createTextNode(' ' + e.texte.slice(e.date.length + 1)));
       } else t.textContent = e.texte;
       t.title = e.titre;
+      if (e.ouvrir) { t.classList.add('ad-cliquable'); t.addEventListener('click', e.ouvrir); }
       t.style.top = (yEtiq + e.rang * 18) + 'px';
       if (e.aDroite) t.style.right = (W - e.x - 6) + 'px'; else t.style.left = (e.x - 6) + 'px';
       piste.append(t);
@@ -305,9 +315,10 @@ function ligneAction(a, cle) {
   meta.append(nom, imp);
   if (a.qui && a.qui !== 'Toi') meta.append(el('span', 'hud-chip', a.qui));
   if (a.ref) meta.append(el('span', 'pa-ref', a.ref));
-  corps.append(el('div', 'pl-titre', a.titre), meta);
+  corps.append(titreOuvrant(a), meta);
   if (a.ou) corps.append(el('div', 'pl-ou', 'Où : ' + a.ou));
   li.append(corps);
+  rendreCliquable(li, a);
   if (a.id) {
     const b = el('button', 'pl-fait', 'C’est fait');
     b.type = 'button';
@@ -322,7 +333,10 @@ function ligneJalon(j, cle) {
   li.append(el('span', 'pa-quand', quandFil(j, cle)));
   const corps = el('div', 'pl-corps');
   const titre = j.moment === 'fin' ? `Fin : ${j.titre}` : j.moment === 'debut' && j.fin ? `${j.titre} (jusqu’au ${PA.jjmm(j.fin)})` : j.titre;
-  const t = el('div', 'pl-titre');
+  const t = el('button', 'pl-titre ad-titre-bouton');
+  t.type = 'button';
+  t.setAttribute('aria-haspopup', 'dialog');
+  t.addEventListener('click', () => ouvrirDetail(j));
   const losange = el('i', 'pa-losange');
   losange.style.setProperty('--c', couleurProjet(j.projet_id));
   t.append(losange, document.createTextNode(titre));
@@ -333,8 +347,8 @@ function ligneJalon(j, cle) {
   nom.append(pastille, document.createTextNode(j.projet_nom));
   meta.append(nom, el('span', 'hud-chip', 'Jalon · ' + j.etat.toLowerCase()));
   corps.append(t, meta);
-  if (j.source) corps.title = j.source;
   li.append(corps, el('span'));
+  rendreCliquable(li, j);
   return li;
 }
 

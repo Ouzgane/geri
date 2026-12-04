@@ -405,6 +405,47 @@ a.pl-titre:hover { text-decoration: underline; }
 .pa-projet { display: inline-flex; align-items: center; gap: 6px; color: var(--hud-text); }
 .pa-ref { color: var(--hud-cyan); }
 .pa-losange { width: 9px; height: 9px; flex: none; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 8px var(--c); display: inline-block; }
+/* Détail d'une action ou d'un jalon (04/12/2026) */
+.ad-cliquable { cursor: pointer; }
+.pl-item.ad-cliquable:hover, .pa-item.ad-cliquable:hover { border-color: var(--hud-line2); background: rgba(77, 227, 255, .08); }
+.ad-titre-bouton { appearance: none; border: 0; padding: 0; margin: 0; background: none; color: #ffffff; font: inherit; font-size: 13.5px; line-height: 1.5; text-align: left; cursor: pointer; }
+.ad-titre-bouton:hover { color: var(--hud-cyan2); text-decoration: underline; text-underline-offset: 3px; }
+.ad-titre-bouton:focus-visible { outline: 2px solid var(--hud-cyan); outline-offset: 3px; border-radius: 3px; }
+.pa-sd .ad-titre-bouton { font-size: 12px; line-height: 1.35; }
+.ad { padding: 0; border: 1px solid var(--hud-line2); border-radius: 16px; width: min(720px, calc(100vw - 20px)); max-height: min(88vh, 920px); color: var(--hud-text);
+  background: linear-gradient(160deg, #0c2842, #05131f 70%); box-shadow: 0 0 40px rgba(77, 227, 255, .18), 0 24px 70px rgba(0, 0, 0, .65); }
+.ad::backdrop { background: rgba(3, 9, 17, .72); backdrop-filter: blur(3px); }
+.ad-boite { display: flex; flex-direction: column; gap: 16px; padding: 18px 22px 20px; max-height: min(88vh, 920px); overflow: auto; box-sizing: border-box; }
+.ad-tete { display: flex; align-items: flex-start; gap: 12px; }
+.ad-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-family: var(--hud-mono); font-size: 11px; flex: 1; }
+.ad-fermer { appearance: none; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hud-line2); background: rgba(3, 14, 26, .6); color: var(--hud-text); font-size: 22px; line-height: 1; cursor: pointer; }
+.ad-fermer:hover { background: rgba(77, 227, 255, .14); }
+.ad-titre { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 24px; line-height: 1.25; color: #ffffff; }
+.ad-corps { display: flex; flex-direction: column; gap: 16px; }
+.ad-quand { font-family: var(--hud-mono); font-size: 12px; color: var(--hud-cyan2); }
+.ad-quand.ad-retard, .ad-attente.ad-retard { color: var(--hud-bad); }
+.ad-section { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hud-line); }
+.ad-h { font-family: var(--hud-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--hud-cyan); }
+.ad-ou, .ad-source { font-size: 13.5px; line-height: 1.55; color: var(--hud-text); }
+.ad-source { color: var(--hud-muted); font-size: 12.5px; }
+.ad-consignes { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--hud-text); }
+.ad-consignes ul, .ad-consignes ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.ad-consignes ul ul, .ad-consignes ol ul { margin-top: 4px; }
+.ad-consignes .ad-todo { list-style: none; padding-left: 0; }
+.ad-case { margin-right: 8px; color: var(--hud-cyan2); }
+.ad-coche { color: var(--hud-muted); text-decoration: line-through; }
+.ad-consignes h4 { margin: 6px 0 0; font-size: 15px; font-weight: 500; color: #ffffff; }
+.ad-consignes blockquote { margin: 0; padding: 8px 12px; border-radius: 8px; background: rgba(77, 227, 255, .06); color: var(--hud-text); }
+.ad-consignes pre, .ad-consignes code { font-family: var(--hud-mono); font-size: 12px; background: rgba(3, 14, 26, .7); border-radius: 4px; padding: 1px 5px; white-space: pre-wrap; }
+.ad-consignes hr { border: 0; border-top: 1px solid var(--hud-line); margin: 4px 0; width: 100%; }
+.ad-consignes a, .ad-ou a, .ad-source a { color: var(--hud-cyan2); word-break: break-word; }
+.ad-attente { color: var(--hud-muted); font-family: var(--hud-mono); font-size: 12px; }
+.ad-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--hud-line); }
+.ad-pied .pl-fait { padding: 9px 16px; }
+.ad-pied .pl-err { grid-column: auto; }
+.ad-notion { font-size: 13px; color: var(--hud-cyan2); }
+@media (max-width: 560px) { .ad-boite { padding: 14px 16px 18px; } .ad-titre { font-size: 20px; } }
+
 @media (max-width: 760px) {
   .pa-ligne { grid-template-columns: 128px minmax(0, 1fr) 170px; column-gap: 12px; }
   .pa-ligne > .pa-col-nom { position: sticky; left: 0; z-index: 5; background: #071a2c; padding-right: 6px; }
@@ -919,6 +960,15 @@ a.pl-titre:hover { text-decoration: underline; }
     <div class="hud-panel"><div class="hud-chart hud-chart-lg" id="courbe-avancement" data-draw="evolution" data-source="rapports"></div></div>
   </section>
 
+  <dialog class="ad" id="action-detail" aria-labelledby="ad-titre">
+    <div class="ad-boite">
+      <div class="ad-tete"><div class="ad-meta" id="ad-meta"></div><button type="button" class="ad-fermer" aria-label="Fermer le détail">×</button></div>
+      <h2 class="ad-titre" id="ad-titre"></h2>
+      <div class="ad-corps" id="ad-corps"></div>
+      <div class="ad-pied" id="ad-pied"></div>
+    </div>
+  </dialog>
+
   <details class="hud-panel hud-defs" id="definitions" data-page="tableau">
     <summary>Comment lire ce tableau</summary>
     <dl>
@@ -928,6 +978,7 @@ a.pl-titre:hover { text-decoration: underline; }
       <dt>Recommandation</dt><dd>Proposée par Claude à chaque rapport, à partir de l'activité constatée, du revenu et des blocages. « À arbitrer » signale un choix qui t'appartient.</dd>
       <dt>Décision</dt><dd>La tienne. Claude ne la modifie jamais ; dis-lui ce que tu décides et il l'enregistre.</dd>
       <dt>Plan et actions</dt><dd>La page « Plan et actions » (lien en haut) : en vue macro, une ligne par projet sur 13 semaines, avec ses périodes, ses jalons et ce qui reste sans date (base Notion « Jalons ») ; en vue micro, tes actions et les jalons jour par jour, du retard à « plus tard », puis les actions sans date.</dd>
+      <dt>Détail d’une action</dt><dd>Un clic sur une action (ici ou sur la page « Plan et actions ») ouvre son détail : ce qu’il faut faire, lu dans sa page Notion (consignes, adresses, contexte), où la mener, l’échéance, d’où elle vient, le bouton « C’est fait » et le lien vers Notion. Un clic sur un jalon montre ses dates et sa source.</dd>
       <dt>Ta liste</dt><dd>Les actions qui attendent ta main (ou celle d'un tiers), tirées des fiches et des rapports. Retard : jours passés depuis l'échéance. Retard cumulé : la somme de ces jours sur toutes tes actions.</dd>
       <dt>Traction</dt><dd>L'indicateur clé de chaque projet (audience, ventes ou dossier), relevé chaque matin dans la base Notion « Mesures », avec sa cible quand le plan en fixe une. « À ce rythme » prolonge la tendance des relevés : ce n'est pas une prévision de revenu.</dd>
       <dt>Gouvernance</dt><dd>Projets ouverts : statut Actif, Accéléré ou Analyse en cours, face à un plafond de 3 (réglable dans config.js). Décisions à revoir : celles du journal des décisions arrivées à leur date de revue (14 jours par défaut).</dd>
@@ -972,16 +1023,17 @@ a.pl-titre:hover { text-decoration: underline; }
   </section>
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="pilotage.js?v=20261204"></script>
+<script src="pilotage.js?v=20261204b"></script>
 <script src="dash-shim.js?v=20261204"></script>
-<script src="app.js?v=20261117b"></script>
-<script src="plan.js?v=20261204"></script>
+<script src="app.js?v=20261204"></script>
+<script src="detail.js?v=20261204"></script>
+<script src="plan.js?v=20261204b"></script>
 <script src="config.js?v=20261117b"></script>
 <script src="perso/site.js?v=20261122"></script>
 <script src="geri.js?v=20261117b"></script>
 <script src="voix.js?v=20261117b"></script>
 <script src="musique.js?v=20261117b"></script>
-<script src="assistant.js?v=20261204"></script>
+<script src="assistant.js?v=20261204b"></script>
 <script src="acces.js?v=20261122"></script>
 </body>
 </html>

@@ -297,6 +297,80 @@ export async function lireRevenus(env) {
   }).filter((r) => r.date && typeof r.montant === 'number');
 }
 
+// ── Détail d'une action (lu à la demande, quand on l'ouvre sur le site) ────────
+// Texte riche Notion → segments sûrs pour le site : texte, gras, italique, code, lien http(s) ou mailto.
+export function segments(riche) {
+  return (riche || []).map((r) => {
+    const lien = r.href || (r.text && r.text.link && r.text.link.url) || null;
+    const a = r.annotations || {};
+    const s = { t: String(r.plain_text || '').slice(0, 2000) };
+    if (a.bold) s.g = true;
+    if (a.italic) s.i = true;
+    if (a.code) s.c = true;
+    if (lien && /^(https?:\/\/|mailto:)/i.test(lien)) s.l = lien;
+    return s;
+  }).filter((s) => s.t);
+}
+
+const TYPES_BLOC = {
+  paragraph: 'p', heading_1: 'h', heading_2: 'h', heading_3: 'h', bulleted_list_item: 'li', numbered_list_item: 'ol',
+  to_do: 'todo', quote: 'citation', callout: 'citation', toggle: 'p', code: 'code', divider: 'sep',
+};
+// Un bloc Notion → { type, texte, fait?, enfants? } ; les types sans texte utile (images, bases…) sont ignorés.
+export function versBloc(b) {
+  const type = b && TYPES_BLOC[b.type];
+  if (!type) return null;
+  if (type === 'sep') return { type };
+  const contenu = b[b.type] || {};
+  const bloc = { type, texte: segments(contenu.rich_text) };
+  if (type === 'todo') bloc.fait = !!contenu.checked;
+  if (!bloc.texte.length && type !== 'p') return null;
+  return bloc;
+}
+
+// Les champs de l'action et le contenu de sa page (consignes, adresses…). Seule une page de la base
+// Actions est servie ; un niveau de sous-blocs est lu (puces imbriquées), au plus 12 blocs parents.
+export async function lireDetailAction(env, id) {
+  if (!/^[0-9a-f]{32}$/.test(sansTirets(id))) throw new ErreurNotion('Action inconnue.', 400);
+  const page = await appel(env, `/pages/${sansTirets(id)}`, 'GET', null, 'La base Actions');
+  if (sansTirets((page.parent || {}).data_source_id) !== sansTirets(env.NOTION_ACTIONS)) throw new ErreurNotion('Cette page n’est pas une action de ta liste.', 403);
+  const enfants = async (bloc, pages) => {
+    const sortie = [];
+    let curseur;
+    for (let i = 0; i < pages; i++) {
+      const r = await appel(env, `/blocks/${bloc}/children?page_size=100${curseur ? '&start_cursor=' + curseur : ''}`, 'GET', null, 'La base Actions');
+      for (const b of r.results || []) sortie.push(b);
+      if (!r.has_more || !r.next_cursor) break;
+      curseur = r.next_cursor;
+    }
+    return sortie;
+  };
+  const bruts = await enfants(page.id, 3);
+  const blocs = [];
+  let parents = 0;
+  for (const b of bruts.slice(0, 250)) {
+    const x = versBloc(b);
+    if (!x) continue;
+    if (b.has_children && parents < 12) {
+      parents++;
+      const sous = (await enfants(b.id, 1)).map(versBloc).filter(Boolean);
+      if (sous.length) x.enfants = sous.slice(0, 100);
+    }
+    blocs.push(x);
+  }
+  const pr = page.properties || {};
+  const L = lire(pr);
+  const riche = (n) => segments((pr[n] && (pr[n].rich_text || pr[n].title)) || []);
+  return {
+    id: page.id, url: page.url, modifie_le: page.last_edited_time || null,
+    titre: L.t('Action'), titre_riche: riche('Action'), projet_id: L.t('Projet id').toLowerCase() || null,
+    qui: L.choix('Qui'), impact: L.choix('Impact'), statut: L.choix('Statut'),
+    echeance: L.date('Échéance'), ouverte: L.date('Ouverte le'), faite: L.date('Faite le'),
+    ou: L.t('Où la mener'), ou_riche: riche('Où la mener'), source: L.t('Source'), source_riche: riche('Source'),
+    blocs,
+  };
+}
+
 // ── Écritures ────────────────────────────────────────────────────────────────
 const relation = (page) => ({ relation: page ? [{ id: page.id }] : [] });
 

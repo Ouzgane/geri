@@ -376,3 +376,44 @@ test('projets : les jalons sont lus avec leur période, et la base reste faculta
     assert.equal(j.bases.jalons, 'absent');
   });
 });
+
+// ── Détail d'une action (page « Plan et actions » et « Ta liste ») ──────────
+test('action : le détail lit les champs et le contenu de la page, seulement dans la base Actions', async () => {
+  const env = envDe(BASES);
+  const ID = '429e1d65c58881dfbdf9fa0ea5ccb357';
+  const rt = (texte, extra = {}) => ({ plain_text: texte, href: extra.href || null, annotations: { bold: !!extra.g, italic: false, code: !!extra.c } });
+  let parent = 'actions-1';
+  await avecFetch((url, methode) => {
+    if (url.endsWith('/pages/' + ID) && methode === 'GET') return repJson({ id: '429e1d65-c588-81df-bdf9-fa0ea5ccb357', url: 'https://notion.so/' + ID, parent: { type: 'data_source_id', data_source_id: parent }, properties: {
+      Action: { title: [rt('Indexation Google, lot 1 sur 5')] }, 'Projet id': { rich_text: t('kitvital') }, Qui: { select: { name: 'Toi' } }, Impact: { select: { name: 'Revenu' } },
+      Statut: { select: { name: 'À faire' } }, 'Échéance': { date: { start: '2026-12-01' } }, 'Ouverte le': { date: { start: '2026-12-01' } },
+      'Où la mener': { rich_text: [rt('Search Console', { href: 'https://search.google.com/search-console' }), rt(', propriété kitvital.fr')] }, Source: { rich_text: t('Session du 01/12') },
+    } });
+    if (url.includes('/blocks/429e1d65-c588-81df-bdf9-fa0ea5ccb357/children')) return repJson({ results: [
+      { type: 'paragraph', paragraph: { rich_text: [rt('Pour chaque adresse : '), rt('Demander l’indexation', { g: true })] } },
+      { type: 'bulleted_list_item', bulleted_list_item: { rich_text: [rt('https://kitvital.fr/kits/premiers-secours', { href: 'https://kitvital.fr/kits/premiers-secours' })] } },
+      { type: 'bulleted_list_item', has_children: true, id: 'b2', bulleted_list_item: { rich_text: [rt('Lien piégé', { href: 'javascript:alert(1)' })] } },
+      { type: 'image', image: {} },
+      { type: 'to_do', to_do: { rich_text: [rt('Vérifier')], checked: true } },
+    ], has_more: false });
+    if (url.includes('/blocks/b2/children')) return repJson({ results: [{ type: 'bulleted_list_item', bulleted_list_item: { rich_text: [rt('sous-point')] } }] });
+    return repJson({}, 500);
+  }, async () => {
+    const r = await relais.fetch(requete(null, { chemin: '/action?id=' + ID, methode: 'GET' }), env);
+    assert.equal(r.status, 200);
+    const d = await r.json();
+    assert.equal(d.titre, 'Indexation Google, lot 1 sur 5');
+    assert.equal(d.echeance, '2026-12-01');
+    assert.deepEqual(d.ou_riche[0], { t: 'Search Console', l: 'https://search.google.com/search-console' });
+    assert.deepEqual(d.blocs.map((b) => b.type), ['p', 'li', 'li', 'todo']);
+    assert.deepEqual(d.blocs[0].texte[1], { t: 'Demander l’indexation', g: true });
+    assert.equal(d.blocs[1].texte[0].l, 'https://kitvital.fr/kits/premiers-secours');
+    assert.equal(d.blocs[2].texte[0].l, undefined, 'un lien javascript: n’est jamais servi');
+    assert.deepEqual(d.blocs[2].enfants, [{ type: 'li', texte: [{ t: 'sous-point' }] }]);
+    assert.equal(d.blocs[3].fait, true);
+    parent = 'autre-base';
+    assert.equal((await relais.fetch(requete(null, { chemin: '/action?id=' + ID, methode: 'GET' }), env)).status, 403);
+    assert.equal((await relais.fetch(requete(null, { chemin: '/action?id=pas-un-id', methode: 'GET' }), env)).status, 400);
+    assert.equal((await relais.fetch(requete(null, { chemin: '/action?id=' + ID, methode: 'GET', jeton: 'c'.repeat(64) }), env)).status, 401);
+  });
+});
