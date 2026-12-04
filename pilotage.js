@@ -382,7 +382,7 @@
       };
       for (const j of parProjet.get(p.id) || []) {
         const d = valide(j.debut) ? j.debut : null, f = valide(j.fin) && valide(j.debut) && j.fin >= j.debut ? j.fin : null;
-        const e = { id: j.id || null, titre: j.titre, etat: j.etat || 'À venir', debut: d, fin: f, source: j.source || '', url: j.url || null };
+        const e = { id: j.id || null, titre: j.titre, etat: j.etat || 'À venir', debut: d, fin: f, source: j.source || '', note: j.note || '', url: j.url || null };
         if (d && f) {
           if (f >= debut && d <= fin) c.periodes.push(e);
           else if (d > fin && e.etat !== 'Fait') c.au_dela.push(e);
@@ -410,7 +410,7 @@
     for (const a of l) if (valide(a.echeance)) items.push({ ...a, type: 'action', date: a.echeance });
     for (const j of jalons || []) {
       if (!j || !j.titre || j.etat === 'Abandonné' || j.etat === 'Fait') continue;
-      const base = { type: 'jalon', id: j.id || null, titre: j.titre, projet_id: j.projet_id || null, projet_nom: nom(j.projet_id), etat: j.etat || 'À venir', url: j.url || null, source: j.source || '' };
+      const base = { type: 'jalon', id: j.id || null, titre: j.titre, projet_id: j.projet_id || null, projet_nom: nom(j.projet_id), etat: j.etat || 'À venir', url: j.url || null, source: j.source || '', note: j.note || '' };
       if (valide(j.debut) && valide(j.fin) && j.fin >= j.debut) {
         if (j.debut >= jour) items.push({ ...base, date: j.debut, fin: j.fin, moment: 'debut' });
         else if (j.fin >= jour) items.push({ ...base, date: j.fin, debut: j.debut, moment: 'fin' });

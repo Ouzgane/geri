@@ -6,6 +6,7 @@
 // POST /notion    mise à jour d'une fiche, confirmée par l'utilisateur (jeton requis) ; une décision
 //                 confirmée est aussi inscrite au journal des décisions.
 // POST /action    une action de « Ta liste » passe à Fait (ou revient à faire), au clic (jeton requis).
+// GET  /action?id= détail d'une action : ses champs et le contenu de sa page Notion (jeton requis).
 // GET  /suivi     GitHub en lecture : pull requests ouvertes, dernier commit, échecs (jeton requis).
 // POST /releve    relève l'audience Plausible tout de suite (jeton requis), un site par appel (?site=) ;
 //                 sinon chaque matin, un passage par site à partir de 5 h 17 UTC.
@@ -14,7 +15,7 @@
 
 import { appeler, decrireFournisseur, ErreurConfig, ErreurQuota } from './fournisseurs.js';
 import { consignes, analyser, validerNotion } from './consignes.js';
-import { ecrireNotion, lireProjets, lireRapports, lireMesures, lireActions, lireDecisions, lireRevenus, lireJalons, majAction, creerDecision, ErreurNotion } from './notion.js';
+import { ecrireNotion, lireProjets, lireRapports, lireMesures, lireActions, lireDecisions, lireRevenus, lireJalons, majAction, lireDetailAction, creerDecision, ErreurNotion } from './notion.js';
 import { recevoirPayhip } from './payhip.js';
 import { releverPlausible, audience, sitesPlausible } from './releve.js';
 import { suiviGithub } from './github.js';
@@ -86,6 +87,17 @@ export default {
     if (url.pathname === '/notion' && request.method === 'POST') {
       if (!(await jetonValide(request, env))) return json({ erreur: 'Accès refusé.' }, 401, cors);
       return enregistrerNotion(request, env, cors);
+    }
+    if (url.pathname === '/action' && request.method === 'GET') {
+      if (!(await jetonValide(request, env))) return json({ erreur: 'Accès refusé.' }, 401, cors);
+      if (!env.NOTION_CLE || !env.NOTION_ACTIONS) return json({ erreur: 'La base Actions n’est pas branchée.' }, 501, cors);
+      try {
+        return json(await lireDetailAction(env, url.searchParams.get('id')), 200, cors);
+      } catch (e) {
+        console.error('detail action', e && (e.message || e));
+        if (e instanceof ErreurNotion) return json({ erreur: e.message }, e.statut || 502, cors);
+        return json({ erreur: 'Notion n’a pas répondu.' }, 502, cors);
+      }
     }
     if (url.pathname === '/action' && request.method === 'POST') {
       if (!(await jetonValide(request, env))) return json({ erreur: 'Accès refusé.' }, 401, cors);

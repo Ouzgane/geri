@@ -65,6 +65,7 @@ Deuxième page du site, ouverte par le lien « Plan et actions » en haut (adres
 - **Macro · 13 semaines** : une ligne par projet Actif ou Accéléré (et par tout projet qui a des jalons), du lundi de la semaine en cours à 13 semaines plus loin. On y voit les périodes datées (barres), les jalons (losanges), les phases en cours sans fin datée (trait pointillé), ce qui arrive après la fenêtre (à droite) et la colonne « Sans date ». Les projets en pause, en analyse ou à arbitrer sans jalon sont listés dessous avec leur prochaine étape. « N actions à faire → » ouvre la vue micro filtrée sur le projet.
 - **Micro · jour par jour** : les actions de « Ta liste » (mêmes références A1, A2…, bouton « C'est fait ») et les jalons, groupés en retard, aujourd'hui, demain, cette semaine, semaine prochaine, plus tard, puis les actions sans date (repliées). Un filtre par projet en haut.
 - Données : base Notion **Jalons** (`NOTION_JALONS`, lue par `GET /projets`) et base **Actions**. Le rapport du matin tient les jalons à partir du plan global des fiches et n'invente aucune date : ce qui n'est pas daté reste dans « Sans date ». Geri reçoit le même plan (partie « PLAN DATÉ »).
+- **Détail d'une action** : un clic sur une action (page « Plan et actions » ou « Ta liste ») ouvre un panneau avec ce qu'il faut faire, lu dans sa page Notion à l'ouverture (consignes, adresses, contexte ; `GET /action?id=` du relais, seulement pour une page de la base Actions), où la mener, l'échéance, d'où elle vient, « C'est fait » et le lien vers Notion. Un clic sur un jalon montre ses dates, sa note et sa source. Code : `detail.js`.
 - Calculs : `PC.plan` et `PC.fil` dans `pilotage.js` (testés dans `outils/pilotage.test.mjs`) ; dessin : `plan.js`. La vue choisie (macro ou micro) est gardée dans le navigateur.
 - Une copie de GERI installée avant le 04/12/2026 obtient la base Jalons en relançant le workflow « Installer GERI ».
 
@@ -158,6 +159,7 @@ Si le mot de passe du site change : `PILOTAGE_MDP='…' node outils/empreinte-ia
 - `app.js` : calculs et dessins, repris du tableau de bord Claude, plus ta liste, la gouvernance et la traction.
 - `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion des revenus, plan daté et fil des actions).
 - `plan.js` : la page « Plan et actions » (navigation entre les pages, vues macro et micro).
+- `detail.js` : le panneau de détail d'une action ou d'un jalon.
 - `dash-shim.js` : fournit les données déchiffrées à `app.js`.
 - `acces.js` : téléchargement, déchiffrement et mémorisation du mot de passe.
 - `geri.js` : la sphère de Geri au centre de la page, ses ondes quand elle parle, et la mise en lumière des indicateurs qu'elle évoque.

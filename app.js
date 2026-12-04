@@ -882,8 +882,9 @@ dash.draw('ma-liste', (n) => {
     if (a.qui && a.qui !== 'Toi') meta.append(el('span', 'hud-chip', a.qui));
     const q = quand(a);
     if (q) meta.append(el('span', 'pl-quand' + (a.retard > 0 ? ' pl-quand-retard' : ''), q));
-    corps.append(el('div', 'pl-titre', a.titre), meta);
+    corps.append(titreOuvrant(a), meta);
     if (a.ou) corps.append(el('div', 'pl-ou', 'Où : ' + a.ou));
+    rendreCliquable(li, a);
     const b = el('button', 'pl-fait', 'C’est fait');
     b.type = 'button';
     b.addEventListener('click', () => cocherAction(a, b, 'Fait', li));

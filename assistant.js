@@ -617,6 +617,21 @@
     return j;
   }
 
+  // Détail d'une action (champs et contenu de sa page Notion), lu à l'ouverture ; gardé 2 minutes.
+  const details = new Map();
+  async function detailAction(id) {
+    if (!RELAIS) throw new Error('Relais non déployé.');
+    const vu = details.get(id);
+    if (vu && Date.now() - vu.le < 120000) return vu.detail;
+    await jetonPret;
+    if (!jeton) throw new Error('Accès non prêt.');
+    const r = await fetch(RELAIS + '/action?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + jeton }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erreur || 'Erreur ' + r.status);
+    details.set(id, { le: Date.now(), detail: j });
+    return j;
+  }
+
   // Relevé de l'audience à la demande (Plausible → base Mesures), puis relecture de Notion.
   async function relever() {
     if (!RELAIS) throw new Error('Relais non déployé.');
@@ -1067,6 +1082,7 @@
     contexte: () => contexteTexte,
     synchroniser: () => synchroniserNotion(true),
     cocher,
+    detailAction,
     relever,
     lireAudience: () => lireAudience(true),
     pourLaVoix,
