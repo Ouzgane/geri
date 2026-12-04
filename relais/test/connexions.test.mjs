@@ -181,7 +181,7 @@ test('projets : mesures, actions, décisions et revenus servis ; une base illisi
     assert.deepEqual(j.decisions, []);
     assert.equal(j.revenus[0].montant, 9.9);
     assert.equal(j.revenus[0].ref, 'payhip:X');
-    assert.deepEqual(j.bases, { mesures: 'ok', actions: 'ok', decisions: 'erreur', revenus: 'ok' });
+    assert.deepEqual(j.bases, { mesures: 'ok', actions: 'ok', decisions: 'erreur', revenus: 'ok', jalons: 'absent' });
     assert.deepEqual(j.connexions, { payhip: false, plausible: true, github: false, plausible_sites: [{ projet: 'deswatts', site: 'deswatts.fr', rattache: 'kitvital' }] });
     const filtreActions = vus.find((v) => v.url.includes('/actions-1/')).corps.filter;
     assert.equal(filtreActions.or[0].select.equals, 'À faire');
@@ -335,4 +335,44 @@ test('sans GITHUB_PROPRIETAIRE ni PAYHIP_PROJET : rien n’est lu chez un autre 
     assert.equal(vus.length, 0);
   });
   assert.equal(versLigne({ ...VENTE }, '').projet_id, '');
+});
+
+// ── Jalons (page « Plan et actions ») ───────────────────────────────────────
+test('projets : les jalons sont lus avec leur période, et la base reste facultative', async () => {
+  const jalon = (id, titre, date, etat) => ({ object: 'page', id, url: 'https://notion.so/' + id, properties: {
+    Jalon: { title: t(titre) }, 'Projet id': { rich_text: t('Videos-IA') }, Date: { date }, 'État': { select: etat ? { name: etat } : null },
+    Source: { rich_text: t('Fiche') }, Note: { rich_text: [] },
+  } });
+  const routeur = (jalonsEnPanne) => (url) => {
+    if (url.endsWith('/data_sources/projets-1/query')) return repJson({ results: [{ object: 'page', id: 'p1', properties: { Projet: { title: t('Vidéos IA') }, Id: { rich_text: t('videos-ia') } } }] });
+    if (url.endsWith('/data_sources/jalons-1/query')) return jalonsEnPanne ? repJson({ message: 'x' }, 404) : repJson({ results: [
+      jalon('j1', 'Passage en clients réels', { start: '2026-12-03', end: '2027-01-31' }, 'En cours'),
+      jalon('j2', 'Ouverture aux fondateurs', { start: '2026-12-15', end: null }, 'À venir'),
+      jalon('j3', 'Ancienne piste', { start: '2026-11-01', end: null }, 'Abandonné'),
+      jalon('j4', 'Décision à venir', null, 'À venir'),
+    ] });
+    return repJson({ results: [] });
+  };
+  const env = envDe({ ...BASES, NOTION_JALONS: 'jalons-1' });
+  await avecFetch(routeur(false), async () => {
+    const j = await (await relais.fetch(requete(null, { chemin: '/projets', methode: 'GET' }), env)).json();
+    assert.equal(j.bases.jalons, 'ok');
+    assert.deepEqual(j.jalons.map((x) => [x.titre, x.projet_id, x.debut, x.fin, x.etat]), [
+      ['Passage en clients réels', 'videos-ia', '2026-12-03', '2027-01-31', 'En cours'],
+      ['Ouverture aux fondateurs', 'videos-ia', '2026-12-15', null, 'À venir'],
+      ['Décision à venir', 'videos-ia', null, null, 'À venir'],
+    ]);
+  });
+  await avecFetch(routeur(true), async () => {
+    const r = await relais.fetch(requete(null, { chemin: '/projets', methode: 'GET' }), env);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.bases.jalons, 'erreur');
+    assert.deepEqual(j.jalons, []);
+    assert.equal(j.projets.length, 1);
+  });
+  await avecFetch(routeur(false), async () => {
+    const j = await (await relais.fetch(requete(null, { chemin: '/projets', methode: 'GET' }), envDe(BASES))).json();
+    assert.equal(j.bases.jalons, 'absent');
+  });
 });

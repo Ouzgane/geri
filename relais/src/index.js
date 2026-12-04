@@ -1,7 +1,8 @@
 // Relais IA du tableau de pilotage.
 // POST /discuter  { messages: [{ role, content }], contexte, nom }  →  { reponse, suggestions, fournisseur, modele }
 // GET  /          état du relais (fournisseur et modèle actifs), sans aucune donnée.
-// GET  /projets   fiches Notion et rapports du matin, lus en direct (jeton requis).
+// GET  /projets   fiches Notion, rapports du matin et autres bases du pilotage (dont les jalons
+//                 de la page « Plan et actions »), lus en direct (jeton requis).
 // POST /notion    mise à jour d'une fiche, confirmée par l'utilisateur (jeton requis) ; une décision
 //                 confirmée est aussi inscrite au journal des décisions.
 // POST /action    une action de « Ta liste » passe à Fait (ou revient à faire), au clic (jeton requis).
@@ -13,7 +14,7 @@
 
 import { appeler, decrireFournisseur, ErreurConfig, ErreurQuota } from './fournisseurs.js';
 import { consignes, analyser, validerNotion } from './consignes.js';
-import { ecrireNotion, lireProjets, lireRapports, lireMesures, lireActions, lireDecisions, lireRevenus, majAction, creerDecision, ErreurNotion } from './notion.js';
+import { ecrireNotion, lireProjets, lireRapports, lireMesures, lireActions, lireDecisions, lireRevenus, lireJalons, majAction, creerDecision, ErreurNotion } from './notion.js';
 import { recevoirPayhip } from './payhip.js';
 import { releverPlausible, audience, sitesPlausible } from './releve.js';
 import { suiviGithub } from './github.js';
@@ -59,19 +60,20 @@ export default {
       try {
         // Les bases autres que Projets sont un plus : illisibles, elles ne bloquent pas les fiches.
         const facultatif = (base, lecture, nom) => (base ? lecture(env).catch((e) => { console.error('notion ' + nom, e && e.message); return null; }) : Promise.resolve(undefined));
-        const [projets, rapports, mesures, actions, decisions, revenus] = await Promise.all([
+        const [projets, rapports, mesures, actions, decisions, revenus, jalons] = await Promise.all([
           lireProjets(env),
           env.NOTION_RAPPORTS ? lireRapports(env).catch((e) => { console.error('notion rapports', e && e.message); return null; }) : Promise.resolve([]),
           facultatif(env.NOTION_MESURES, lireMesures, 'mesures'),
           facultatif(env.NOTION_ACTIONS, lireActions, 'actions'),
           facultatif(env.NOTION_DECISIONS, lireDecisions, 'decisions'),
           facultatif(env.NOTION_REVENUS, lireRevenus, 'revenus'),
+          facultatif(env.NOTION_JALONS, lireJalons, 'jalons'),
         ]);
         const etat = (v) => (v === undefined ? 'absent' : v === null ? 'erreur' : 'ok');
         return json({
           projets, rapports: rapports || [], rapports_ok: rapports !== null,
-          mesures: mesures || [], actions: actions || [], decisions: decisions || [], revenus: revenus || [],
-          bases: { mesures: etat(mesures), actions: etat(actions), decisions: etat(decisions), revenus: etat(revenus) },
+          mesures: mesures || [], actions: actions || [], decisions: decisions || [], revenus: revenus || [], jalons: jalons || [],
+          bases: { mesures: etat(mesures), actions: etat(actions), decisions: etat(decisions), revenus: etat(revenus), jalons: etat(jalons) },
           connexions: { payhip: !!env.PAYHIP_CLE, plausible: !!env.PLAUSIBLE_CLE, github: !!env.GITHUB_LECTURE, plausible_sites: env.PLAUSIBLE_CLE ? sitesPlausible(env) : [] },
           lu_le: new Date().toISOString(),
         }, 200, cors);

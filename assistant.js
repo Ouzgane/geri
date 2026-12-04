@@ -140,6 +140,21 @@
         if (typeof x.couts_mensuels === 'number') f.push('coûts mensuels ' + eur(x.couts_mensuels));
         if (f.length) L.push(`- ${x.nom_court || x.projet} : ${f.join(' ; ')}`);
       });
+      // Plan daté (base Jalons) : ce que montre la page « Plan et actions ».
+      if (Array.isArray(p.jalons) && p.jalons.length && PC.plan) {
+        const pl = PC.plan(projets, p.jalons, p.actions || []);
+        const jj = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
+        L.push('', `PLAN DATÉ (base Jalons, du ${jj(pl.debut)} au ${jj(pl.fin)})`);
+        pl.couloirs.forEach((c) => {
+          const parts = [];
+          c.phases.forEach((x) => parts.push(`en cours : ${court(x.titre, 100)}${x.debut ? ' (depuis le ' + jj(x.debut) + ')' : ''}`));
+          c.periodes.forEach((x) => parts.push(`${court(x.titre, 100)} du ${jj(x.debut)} au ${jj(x.fin)} (${x.etat})`));
+          c.jalons.forEach((x) => parts.push(`${jj(x.debut)} : ${court(x.titre, 100)} (${x.etat})`));
+          c.au_dela.forEach((x) => parts.push(`plus tard, ${jj(x.debut)} : ${court(x.titre, 100)}`));
+          c.sans_date.forEach((x) => parts.push(`sans date : ${court(x.titre, 100)}`));
+          if (parts.length) L.push(`- ${c.nom} : ${court(parts.join(' ; '), 900)}`);
+        });
+      }
       const journal = (p.decisions || []).slice(0, 12);
       if (journal.length) L.push('', 'JOURNAL DES DÉCISIONS (récentes)', ...journal.map((d) => `- ${d.date} · ${d.titre}${d.raison ? ' · raison : ' + court(d.raison, 140) : ''}${d.revue ? ' · revoir le ' + d.revue : ''}${d.bilan ? ' · bilan : ' + court(d.bilan, 140) : ''}`));
       const suivi = p.suivi && Array.isArray(p.suivi.depots) ? p.suivi.depots : [];
@@ -973,10 +988,11 @@
 
   // Bases Mesures, Actions, Décisions et Revenus, état des connexions et suivi GitHub.
   async function appliquerPilotage(j) {
-    const avant = JSON.stringify([donnees.mesures, donnees.actions, donnees.decisions, donnees.revenus, donnees.bases, donnees.connexions, donnees.suivi]);
+    const avant = JSON.stringify([donnees.mesures, donnees.actions, donnees.decisions, donnees.jalons, donnees.revenus, donnees.bases, donnees.connexions, donnees.suivi]);
     donnees.mesures = Array.isArray(j.mesures) ? j.mesures : [];
     donnees.actions = Array.isArray(j.actions) ? j.actions : [];
     donnees.decisions = Array.isArray(j.decisions) ? j.decisions : [];
+    donnees.jalons = Array.isArray(j.jalons) ? j.jalons : [];
     donnees.revenus_notion = Array.isArray(j.revenus) ? j.revenus : [];
     donnees.bases = j.bases || {};
     donnees.connexions = j.connexions || {};
@@ -989,7 +1005,7 @@
       } catch (e) { /* le suivi GitHub est un plus */ }
     } else donnees.suivi = null;
     if (donnees.connexions.plausible) lireAudience(false); else donnees.audience = null;
-    return JSON.stringify([donnees.mesures, donnees.actions, donnees.decisions, donnees.revenus, donnees.bases, donnees.connexions, donnees.suivi]) !== avant;
+    return JSON.stringify([donnees.mesures, donnees.actions, donnees.decisions, donnees.jalons, donnees.revenus, donnees.bases, donnees.connexions, donnees.suivi]) !== avant;
   }
   function indiquerSynchro(etat) {
     const el = document.getElementById('notion-synchro');

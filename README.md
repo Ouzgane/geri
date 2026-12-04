@@ -26,8 +26,9 @@ Le site lit Notion en direct, par le relais de Geri (`GET /projets`, jeton requi
 - Base **Actions** : « Ta liste », ce qui attend ta main ou celle d'un tiers, avec l'espace du projet où le mener. « C'est fait » sur le site la coche ici.
 - Base **Décisions** : journal de tes décisions (choix, raison, résultat attendu, date de revue). Geri y écrit chaque décision que tu confirmes.
 - Base **Revenus** : les ventes Payhip y arrivent seules ; le site les ajoute au journal des encaissements du rapport, sans doublon.
+- Base **Jalons** : le plan daté de chaque projet (jalons, périodes, phases en cours, ce qui n'est pas encore daté), affiché sur la page « Plan et actions ». Tenue chaque matin par le rapport à partir du plan global des fiches.
 
-Chaque matin, la tâche planifiée « Pilotage des projets : rapport quotidien » met à jour le tableau de bord dans Claude et écrit le rapport du jour dans ces deux bases : il apparaît sur le site sans republier la copie chiffrée. Une tâche planifiée n'a accès qu'aux dépôts GitHub de la conversation où elle a été créée, et ce réglage ne se modifie pas ensuite : la tâche a été recréée le 15 novembre 2026 depuis une conversation qui avait les dépôts des projets (pare-72h, epargne-site, raphael-video, trading5, tablee, larmina, kitvital-actualites), qu'elle lit sans y écrire. Pour lui donner un nouveau dépôt, il faut la recréer de la même façon. Elle ne lit ni Plausible, ni Payhip, ni KDP, ni Partenaires Amazon : ces chiffres viennent des sessions de travail, notés et datés dans le journal des fiches.
+Chaque matin, la tâche planifiée « Pilotage des projets : rapport quotidien » met à jour le tableau de bord dans Claude et écrit le rapport du jour dans ces deux bases : il apparaît sur le site sans republier la copie chiffrée. Une tâche planifiée n'a accès qu'aux dépôts GitHub de la conversation où elle a été créée, et ce réglage ne se modifie pas ensuite : la tâche a été recréée le 2 décembre 2026 depuis une session du projet Claude « GERI » qui avait les dépôts des projets (pare-72h, epargne-site, scene-comet, trading5, tablee), qu'elle lit sans y écrire ; geri et kitvital-actualites, publics, sont lus par git clone. Pour lui donner un nouveau dépôt, il faut la recréer de la même façon. Elle ne lit ni Plausible, ni Payhip, ni KDP, ni Partenaires Amazon : ces chiffres viennent des sessions de travail, notés et datés dans le journal des fiches.
 
 Geri accueille avec le rapport le plus récent lu dans Notion (elle attend cette lecture 5 secondes au plus). « Décisions en attente » et « … attend ta décision » comptent les projets dont la Décision est vide ou « À arbitrer » ; Geri signale aussi les projets où la recommandation du rapport diffère de la décision prise.
 
@@ -57,6 +58,16 @@ Le deuxième indicateur après le revenu : indicateur « Visites des sites · 30
 - Courbe des visites par jour (moyenne sur 7 jours en trait épais), 30 ou 90 jours, survol jour par jour, données en tableau, sources et pages les plus vues.
 - Geri reçoit la même analyse (partie « AUDIENCE DES SITES ») et la cite à l'accueil après le revenu. Sans lecture directe de Plausible, le site et Geri reprennent le relevé du matin de « Mesures ».
 
+## Plan et actions à venir (4 décembre 2026)
+
+Deuxième page du site, ouverte par le lien « Plan et actions » en haut (adresse `…/geri/#plan`) ; « Tableau de bord » ramène au reste.
+
+- **Macro · 13 semaines** : une ligne par projet Actif ou Accéléré (et par tout projet qui a des jalons), du lundi de la semaine en cours à 13 semaines plus loin. On y voit les périodes datées (barres), les jalons (losanges), les phases en cours sans fin datée (trait pointillé), ce qui arrive après la fenêtre (à droite) et la colonne « Sans date ». Les projets en pause, en analyse ou à arbitrer sans jalon sont listés dessous avec leur prochaine étape. « N actions à faire → » ouvre la vue micro filtrée sur le projet.
+- **Micro · jour par jour** : les actions de « Ta liste » (mêmes références A1, A2…, bouton « C'est fait ») et les jalons, groupés en retard, aujourd'hui, demain, cette semaine, semaine prochaine, plus tard, puis les actions sans date (repliées). Un filtre par projet en haut.
+- Données : base Notion **Jalons** (`NOTION_JALONS`, lue par `GET /projets`) et base **Actions**. Le rapport du matin tient les jalons à partir du plan global des fiches et n'invente aucune date : ce qui n'est pas daté reste dans « Sans date ». Geri reçoit le même plan (partie « PLAN DATÉ »).
+- Calculs : `PC.plan` et `PC.fil` dans `pilotage.js` (testés dans `outils/pilotage.test.mjs`) ; dessin : `plan.js`. La vue choisie (macro ou micro) est gardée dans le navigateur.
+- Une copie de GERI installée avant le 04/12/2026 obtient la base Jalons en relançant le workflow « Installer GERI ».
+
 ## Connexions du pilotage
 
 Toutes lisent sans rien modifier dans les projets ; seules les bases Notion du pilotage reçoivent des écritures. Chaque clé est un secret GitHub de ce dépôt (Settings → Secrets and variables → Actions), posé dans le relais au déploiement : après avoir ajouté ou changé une clé, relancer le workflow « Relais IA » (Actions → Relais IA → Run workflow). Sans clé, la connexion reste éteinte et le site l'indique.
@@ -68,7 +79,7 @@ Toutes lisent sans rien modifier dans les projets ; seules les bases Notion du p
 | GitHub | `GH_LECTURE` (jeton fin en lecture : Contents, Pull requests, Actions ; GitHub refuse les noms en `GITHUB_…`, le relais le reçoit sous le nom `GITHUB_LECTURE`) | `GET /suivi` lit les dépôts de `GITHUB_DEPOTS` : pull requests ouvertes, dernier commit, échecs récents (gardé 10 minutes). |
 | Google Drive | aucun (connecteur du rapport du matin) | Dossier « GERI : relevés à déposer » : tu y déposes les exports qu'aucun agent ne peut lire (KDP, Partenaires Amazon) ; le rapport du matin les reporte dans « Mesures ». |
 
-Les nouvelles bases (Mesures, Actions, Décisions, Revenus) doivent être partagées avec l'intégration Notion de Geri, comme Projets et Rapports du matin ; sinon le site affiche « base non lisible » et le reste fonctionne.
+Les nouvelles bases (Mesures, Actions, Décisions, Revenus, Jalons) doivent être partagées avec l'intégration Notion de Geri, comme Projets et Rapports du matin ; sinon le site affiche « base non lisible » et le reste fonctionne.
 
 ## Assistant IA
 
@@ -145,7 +156,8 @@ Si le mot de passe du site change : `PILOTAGE_MDP='…' node outils/empreinte-ia
 
 - `index.html` : la page, son écran d'accès et le panneau de l'assistant.
 - `app.js` : calculs et dessins, repris du tableau de bord Claude, plus ta liste, la gouvernance et la traction.
-- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion des revenus).
+- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion des revenus, plan daté et fil des actions).
+- `plan.js` : la page « Plan et actions » (navigation entre les pages, vues macro et micro).
 - `dash-shim.js` : fournit les données déchiffrées à `app.js`.
 - `acces.js` : téléchargement, déchiffrement et mémorisation du mot de passe.
 - `geri.js` : la sphère de Geri au centre de la page, ses ondes quand elle parle, et la mise en lumière des indicateurs qu'elle évoque.

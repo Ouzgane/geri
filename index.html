@@ -312,6 +312,111 @@ a.pl-titre:hover { text-decoration: underline; }
 .pl-chip-retard { color: var(--hud-bad); border-color: rgba(255, 79, 110, .5); }
 @media (max-width: 560px) { .pl-item { grid-template-columns: 30px 1fr; } .pl-fait { grid-column: 2; justify-self: start; } }
 
+/* Navigation entre les pages (04/12/2026) : une section cachée l'est même si sa classe fixe son affichage. */
+[data-page][hidden], [data-plan-panel][hidden] { display: none !important; }
+.pp-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pp-nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hud-line2); color: var(--hud-muted); text-decoration: none;
+  font-family: var(--hud-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.pp-nav a:hover { color: var(--hud-text); background: rgba(77, 227, 255, .08); }
+.pp-nav a[aria-current="page"] { color: #ffffff; border-color: var(--hud-cyan); background: rgba(77, 227, 255, .14); box-shadow: 0 0 14px rgba(77, 227, 255, .25) inset; }
+
+/* Page « Plan et actions à venir » */
+.pa { gap: 16px; }
+.pa-titre { margin: 4px 0 0 !important; }
+.pa-lede { margin: 0 !important; }
+.pa-lede b { color: var(--hud-text); font-weight: 500; }
+.pa-lede .pa-rouge { color: var(--hud-bad); }
+.pa-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.pa-seg { margin-left: 0; }
+.pa-seg .hud-seg-b { padding: 8px 16px; }
+.pa-legende { display: flex; flex-wrap: wrap; gap: 8px 16px; font-family: var(--hud-mono); font-size: 11px; color: var(--hud-muted); }
+.pa-legende span { display: inline-flex; align-items: center; gap: 7px; }
+.pa-legende i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--hud-pause)); display: inline-block; }
+.pa-legende i.pa-leg-jalon { width: 9px; height: 9px; border-radius: 1px; transform: rotate(45deg); background: var(--hud-text); }
+.pa-legende i.pa-leg-periode { width: 18px; height: 9px; border-radius: 3px; border: 1px solid var(--hud-cyan2); background: rgba(155, 239, 255, .22); }
+.pa-legende i.pa-leg-phase { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--hud-muted); background: none; }
+.pa-legende i.pa-leg-auj { width: 2px; height: 13px; border-radius: 0; background: var(--hud-cyan); box-shadow: 0 0 8px var(--hud-cyan); }
+.pa-avis { color: var(--hud-warn); font-size: 12.5px; margin-bottom: 10px !important; }
+.pa-pastille { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.pa-macro { overflow-x: auto; }
+.pa-grille { min-width: 880px; }
+.pa-ligne { display: grid; grid-template-columns: 210px minmax(0, 1fr) 190px; column-gap: 16px; }
+.pa-tete { align-items: end; padding-bottom: 8px; border-bottom: 1px solid var(--hud-line); }
+.pa-tete-l { font-family: var(--hud-mono); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--hud-muted); }
+.pa-axe { position: relative; height: 38px; }
+.pa-mois { position: absolute; top: 0; font-family: var(--hud-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--hud-text); white-space: nowrap; }
+.pa-sem { position: absolute; top: 21px; font-family: var(--hud-mono); font-size: 10px; color: var(--hud-muted); }
+.pa-couloir { padding: 12px 0; border-bottom: 1px solid rgba(77, 227, 255, .1); }
+.pa-col-nom { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.pa-nom { display: flex; align-items: center; gap: 8px; color: #ffffff; font-size: 14.5px; font-weight: 500; }
+.pa-dec { font-size: 10px; }
+.pa-etat { font-family: var(--hud-mono); font-size: 10.5px; color: var(--hud-muted); }
+.pa-av { width: 100%; height: 4px; border-radius: 2px; background: rgba(77, 227, 255, .12); overflow: hidden; }
+.pa-av i { display: block; height: 4px; }
+.pa-lien-actions { appearance: none; border: 0; padding: 4px 0; background: none; color: var(--hud-cyan2); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.pa-lien-actions:hover { color: #ffffff; text-decoration: underline; }
+.pa-piste { position: relative; min-height: 64px; background-image: linear-gradient(90deg, rgba(77, 227, 255, .07) 1px, transparent 1px); background-size: calc(100% / 13) 100%; }
+.pa-auj { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--hud-cyan); box-shadow: 0 0 8px var(--hud-cyan); z-index: 1; }
+.pa-phase { position: absolute; top: 22px; right: 0; border-top: 2px dashed; opacity: .7; }
+.pa-phase-t { position: absolute; top: 2px; font-size: 11.5px; color: var(--hud-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pa-audela { position: absolute; top: 3px; right: 0; font-family: var(--hud-mono); font-size: 10.5px; white-space: nowrap; }
+.pa-periode { position: absolute; height: 20px; box-sizing: border-box; border: 1px solid; border-radius: 4px; padding: 0 6px; overflow: hidden; white-space: nowrap;
+  display: flex; align-items: center; font-size: 11px; color: #ffffff; z-index: 2; }
+.pa-jalon { position: absolute; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 10px var(--c); z-index: 3; }
+.pa-jalon.pa-fait { background: var(--hud-bg); border: 2px solid var(--c); box-shadow: none; box-sizing: border-box; }
+.pa-periode.pa-fait { opacity: .55; }
+.pa-etiq { position: absolute; font-size: 11.5px; line-height: 16px; white-space: nowrap; color: var(--hud-text); }
+.pa-etiq b { font-family: var(--hud-mono); font-weight: 500; }
+.pa-col-sd { display: flex; flex-direction: column; justify-content: center; }
+.pa-sd { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pa-sd li { font-size: 12px; line-height: 1.35; padding: 6px 8px; border: 1px dashed rgba(255, 190, 77, .5); border-radius: 8px; }
+.pa-rien { color: var(--hud-muted); font-family: var(--hud-mono); font-size: 11px; }
+.pa-autres { margin-top: 18px; display: flex; flex-direction: column; }
+.pa-autre { display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(77, 227, 255, .08); }
+.pa-autre .pa-nom { font-size: 13.5px; }
+.pa-autre-suite { font-size: 12.5px; line-height: 1.45; color: var(--hud-muted); }
+.pa-filtres { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.pa-filtre { appearance: none; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hud-line2);
+  background: rgba(3, 14, 26, .6); color: var(--hud-text); font: inherit; font-size: 13px; cursor: pointer; }
+.pa-filtre b { font-family: var(--hud-mono); font-size: 11px; font-weight: 500; color: var(--hud-muted); }
+.pa-filtre[aria-pressed="true"] { border-color: var(--hud-cyan); background: rgba(77, 227, 255, .14); }
+.pa-groupe { position: relative; padding-left: 26px; margin-bottom: 22px; border-left: 2px solid rgba(77, 227, 255, .35); }
+.pa-groupe::before { content: ""; position: absolute; left: -8px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--hud-bg); border: 2px solid var(--hud-cyan); box-shadow: 0 0 10px var(--hud-cyan); }
+.pa-groupe-retard { border-left-color: rgba(255, 79, 110, .45); }
+.pa-groupe-retard::before { border-color: var(--hud-bad); box-shadow: 0 0 10px var(--hud-bad); }
+.pa-groupe-retard .pa-groupe-titre, .pa-groupe-retard .pa-quand { color: var(--hud-bad); }
+.pa-groupe-sd { border-left-style: dashed; border-left-color: rgba(255, 190, 77, .5); }
+.pa-groupe-sd::before { border-color: var(--hud-warn); box-shadow: none; }
+.pa-groupe-sd .pa-groupe-titre { color: var(--hud-warn); }
+.pa-groupe-sd summary { cursor: pointer; list-style: none; }
+.pa-groupe-sd summary::-webkit-details-marker { display: none; }
+.pa-groupe-sd summary::after { content: "Afficher"; margin-left: auto; font-family: var(--hud-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--hud-warn); }
+.pa-groupe-sd[open] summary::after { content: "Replier"; }
+.pa-groupe-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
+.pa-groupe-titre { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 23px; color: #ffffff; }
+.pa-groupe-sous { font-family: var(--hud-mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--hud-muted); }
+.pa-items { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pa-item { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--hud-line); border-radius: 10px;
+  background: rgba(12, 40, 66, .45); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.pa-item-retard { border-color: rgba(255, 79, 110, .35); background: rgba(255, 79, 110, .05); }
+.pa-item-jalon { border-style: dashed; background: transparent; }
+.pa-item-jalon .pl-titre { font-style: italic; display: flex; align-items: center; gap: 8px; }
+.pa-quand { font-family: var(--hud-mono); font-size: 11.5px; color: var(--hud-cyan2); padding-top: 2px; }
+.pa-projet { display: inline-flex; align-items: center; gap: 6px; color: var(--hud-text); }
+.pa-ref { color: var(--hud-cyan); }
+.pa-losange { width: 9px; height: 9px; flex: none; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 8px var(--c); display: inline-block; }
+@media (max-width: 760px) {
+  .pa-ligne { grid-template-columns: 128px minmax(0, 1fr) 170px; column-gap: 12px; }
+  .pa-ligne > .pa-col-nom { position: sticky; left: 0; z-index: 5; background: #071a2c; padding-right: 6px; }
+  .pa-nom { font-size: 13px; }
+}
+@media (max-width: 560px) {
+  .pa-item { grid-template-columns: 52px minmax(0, 1fr); }
+  .pa-item .pl-fait { grid-column: 2; justify-self: start; }
+  .pa-autre { grid-template-columns: 1fr; gap: 4px; }
+  .pa-groupe { padding-left: 18px; }
+}
+
 /* Définitions */
 .hud-defs summary { cursor: pointer; font-family: var(--hud-mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--hud-cyan); }
 .hud-defs dl { margin-top: 12px !important; display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 8px 18px; font-size: var(--cds-font-size-caption); line-height: 1.5; }
@@ -591,15 +696,46 @@ a.pl-titre:hover { text-decoration: underline; }
 <div class="pp" lang="fr">
   <header id="entete">
     <div class="hud-status"><i class="hud-pulse"></i>Système de pilotage · en ligne<span class="hud-sep">//</span>Rapport du <b data-draw="date-rapport" class="dash-skeleton" data-source="syntheses" data-field="date" data-row="0">—</b><span class="hud-sep">//</span>Publié le <b id="publie-le">—</b><span id="notion-synchro" class="hud-synchro" hidden></span><button id="verrouiller" class="hud-lock" type="button">Verrouiller</button></div>
+    <nav class="pp-nav" aria-label="Pages du pilotage">
+      <a href="#tableau" data-page-lien="tableau" aria-current="page">Tableau de bord</a>
+      <a href="#plan" data-page-lien="plan">Plan et actions</a>
+    </nav>
     <h1 class="ia-masque">Pilotage des projets</h1>
-    <p class="hud-lede">
+    <p class="hud-lede" data-page="tableau">
       <span data-lede="zero">Aucun revenu encaissé pour l’instant (les commissions gagnées mais pas encore versées n’y figurent pas).</span>
       <span data-lede="some" hidden>Projets qui génèrent du revenu : <b data-draw="lede-nbrev" data-source="kpi" data-field="nb_avec_revenu" data-row="0">—</b>, pour <b data-draw="lede-total" data-source="kpi" data-field="total" data-row="0">—</b> encaissés au total.</span>
       Décisions en attente : <b data-draw="lede-dec" class="dash-skeleton" data-source="kpi" data-field="nb_a_decider" data-row="0">—</b>.<span data-draw="lede-switch"></span><i class="hud-caret"></i>
     </p>
   </header>
 
-  <section class="geri-hero" id="indicateurs" aria-label="Geri, les indicateurs et la conversation">
+  <section class="hud-section pa" id="plan" data-page="plan" hidden aria-labelledby="plan-titre">
+    <h2 class="hud-title pa-titre" id="plan-titre">Plan et actions à venir</h2>
+    <p class="hud-lede pa-lede dash-skeleton" data-draw="plan-lede" data-source="fil">—</p>
+    <div class="pa-barre">
+      <div class="hud-seg pa-seg" role="group" aria-label="Échelle de temps">
+        <button type="button" class="hud-seg-b" data-plan-vue="macro" aria-pressed="true">Macro · 13 semaines</button>
+        <button type="button" class="hud-seg-b" data-plan-vue="micro" aria-pressed="false">Micro · jour par jour</button>
+      </div>
+      <div class="pa-legende" data-plan-panel="macro">
+        <span><i class="pa-leg-jalon"></i>Jalon daté</span>
+        <span><i class="pa-leg-periode"></i>Période datée</span>
+        <span><i class="pa-leg-phase"></i>En cours, fin non datée</span>
+        <span><i class="pa-leg-auj"></i>Aujourd’hui</span>
+      </div>
+      <div class="pa-legende" data-plan-panel="micro" hidden>
+        <span><i style="--c: var(--hud-ok)"></i>Revenu</span>
+        <span><i style="--c: var(--hud-warn)"></i>Décision</span>
+        <span><i style="--c: var(--hud-bad)"></i>Obligation</span>
+        <span><i style="--c: var(--hud-pause)"></i>Vérification</span>
+        <span><i class="pa-leg-jalon"></i>Jalon</span>
+      </div>
+    </div>
+    <div class="hud-panel pa-panneau" data-plan-panel="macro"><div class="pa-macro" data-draw="plan-macro" data-source="plan"></div></div>
+    <div class="pa-panneau-micro" data-plan-panel="micro" hidden><div class="pa-fil" data-draw="plan-fil" data-source="fil"></div></div>
+    <p class="hud-note">Les actions viennent de la base Notion « Actions » (« Ta liste », mêmes références A1, A2…) ; les jalons, périodes et phases, de la base « Jalons », que le rapport du matin tient à partir du plan global de chaque fiche. Un jalon sans date reste dans la colonne « Sans date » tant que sa fiche ne lui en donne pas. Survole un jalon pour voir d’où il vient.</p>
+  </section>
+
+  <section class="geri-hero" id="indicateurs" aria-label="Geri, les indicateurs et la conversation" data-page="tableau">
     <svg class="geri-liens" id="geri-liens" aria-hidden="true"></svg>
     <div class="geri-col">
       <div class="hud-panel hud-pod" id="kpi-total">
@@ -661,7 +797,7 @@ a.pl-titre:hover { text-decoration: underline; }
     <div class="geri-chat-place" id="geri-chat"></div>
   </section>
 
-  <section class="hud-panel hud-brief" id="synthese">
+  <section class="hud-panel hud-brief" id="synthese" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">01</span><h2>Briefing du jour</h2><i class="hud-rule"></i></div>
     <p class="hud-brief-title dash-skeleton" data-draw="s-titre" data-source="syntheses" data-field="titre" data-row="0">—</p>
     <p class="hud-brief-text dash-skeleton" data-draw="s-texte" data-source="syntheses" data-field="synthese" data-row="0">—</p>
@@ -685,7 +821,7 @@ a.pl-titre:hover { text-decoration: underline; }
     </div>
   </section>
 
-  <section class="hud-section" id="ma-liste">
+  <section class="hud-section" id="ma-liste" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">02</span><h2>Ta liste</h2><i class="hud-rule"></i>
       <div class="hud-seg" role="group" aria-label="Qui doit agir">
         <button type="button" class="hud-seg-b" data-qui="Toi" aria-pressed="true">Toi</button>
@@ -707,7 +843,7 @@ a.pl-titre:hover { text-decoration: underline; }
     </div>
   </section>
 
-  <section class="hud-section" id="gouvernance">
+  <section class="hud-section" id="gouvernance" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">03</span><h2>Gouvernance du portefeuille</h2><i class="hud-rule"></i></div>
     <p class="hud-note">Combien de projets tu portes en même temps, ce qui attend ta décision, où la recommandation du rapport diffère de ton choix, et les décisions arrivées à leur date de revue.</p>
     <div class="hud-panel" data-draw="gouv" data-source="gouv"></div>
@@ -723,7 +859,7 @@ a.pl-titre:hover { text-decoration: underline; }
     </div>
   </section>
 
-  <section class="hud-section" id="arbitrage">
+  <section class="hud-section" id="arbitrage" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">04</span><h2>Matrice d'arbitrage</h2><i class="hud-rule"></i>
       <div class="hud-seg" role="group" aria-label="Choix de la vue">
         <button type="button" class="hud-seg-b" data-vue="holo" aria-pressed="true">Hologramme 3D</button>
@@ -746,7 +882,7 @@ a.pl-titre:hover { text-decoration: underline; }
     </div>
   </section>
 
-  <section class="hud-section" id="revenus">
+  <section class="hud-section" id="revenus" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">05</span><h2>Flux de revenus</h2><i class="hud-rule"></i></div>
     <p class="hud-note">Cumul des encaissements enregistrés par projet. Le trait orange marque ton objectif mensuel quand tu en fixes un.</p>
     <div class="hud-panel"><div class="hud-chart" id="revenus-projets" data-draw="rev-projets" data-source="revenu_par_projet"></div></div>
@@ -755,13 +891,13 @@ a.pl-titre:hover { text-decoration: underline; }
     <p class="hud-note">Les ventes Payhip arrivent seules dans la base Notion « Revenus » (webhook signé), et s'ajoutent ici sans doublon. Pour un autre encaissement, dis-le à Claude, ou ajoute une ligne à la base « Revenus » ou au fichier « Journal des revenus » : date (AAAA-MM-JJ), projet, montant en euros, type, note.</p>
   </section>
 
-  <section class="hud-section" id="audience">
+  <section class="hud-section" id="audience" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">06</span><h2>Audience des sites</h2><i class="hud-rule"></i></div>
     <p class="hud-note">Le deuxième indicateur après le revenu : les visites de chaque site, lues dans Plausible. Chaque période est comparée à la précédente de même durée ; sous 10 visites, une variation ne veut rien dire et n'est pas commentée.</p>
     <div class="hud-panel" data-draw="audience" data-source="audience_stats"></div>
   </section>
 
-  <section class="hud-section" id="projets">
+  <section class="hud-section" id="projets" data-page="tableau">
     <div class="hud-head2">
       <div class="hud-h" style="flex:1 1 280px"><span class="hud-idx">07</span><h2>Projets</h2><i class="hud-rule"></i></div>
       <div class="hud-controls">
@@ -777,13 +913,13 @@ a.pl-titre:hover { text-decoration: underline; }
     <div class="hud-grid" id="fiches-projets" data-draw="cartes" data-source="projets rapports revenu_par_projet"></div>
   </section>
 
-  <section class="hud-section" id="evolution">
+  <section class="hud-section" id="evolution" data-page="tableau">
     <div class="hud-h"><span class="hud-idx">08</span><h2>Trajectoires</h2><i class="hud-rule"></i></div>
     <p class="hud-note">L'avancement de chaque projet, rapport après rapport. Une ligne s'ajoute chaque matin.</p>
     <div class="hud-panel"><div class="hud-chart hud-chart-lg" id="courbe-avancement" data-draw="evolution" data-source="rapports"></div></div>
   </section>
 
-  <details class="hud-panel hud-defs" id="definitions">
+  <details class="hud-panel hud-defs" id="definitions" data-page="tableau">
     <summary>Comment lire ce tableau</summary>
     <dl>
       <dt>Avancement</dt><dd>De 0 à 100 %, vers le premier revenu récurrent. Idée : 0 à 10. Conception : 10 à 30. Construction : 30 à 50. Lancé, sans revenu : 50 à 70. Premiers revenus : 70 à 90. Rentable : 90 à 100.</dd>
@@ -791,6 +927,7 @@ a.pl-titre:hover { text-decoration: underline; }
       <dt>Effort restant</dt><dd>De 1 à 5 : le travail et l'argent à engager avant le premier revenu.</dd>
       <dt>Recommandation</dt><dd>Proposée par Claude à chaque rapport, à partir de l'activité constatée, du revenu et des blocages. « À arbitrer » signale un choix qui t'appartient.</dd>
       <dt>Décision</dt><dd>La tienne. Claude ne la modifie jamais ; dis-lui ce que tu décides et il l'enregistre.</dd>
+      <dt>Plan et actions</dt><dd>La page « Plan et actions » (lien en haut) : en vue macro, une ligne par projet sur 13 semaines, avec ses périodes, ses jalons et ce qui reste sans date (base Notion « Jalons ») ; en vue micro, tes actions et les jalons jour par jour, du retard à « plus tard », puis les actions sans date.</dd>
       <dt>Ta liste</dt><dd>Les actions qui attendent ta main (ou celle d'un tiers), tirées des fiches et des rapports. Retard : jours passés depuis l'échéance. Retard cumulé : la somme de ces jours sur toutes tes actions.</dd>
       <dt>Traction</dt><dd>L'indicateur clé de chaque projet (audience, ventes ou dossier), relevé chaque matin dans la base Notion « Mesures », avec sa cible quand le plan en fixe une. « À ce rythme » prolonge la tendance des relevés : ce n'est pas une prévision de revenu.</dd>
       <dt>Gouvernance</dt><dd>Projets ouverts : statut Actif, Accéléré ou Analyse en cours, face à un plafond de 3 (réglable dans config.js). Décisions à revoir : celles du journal des décisions arrivées à leur date de revue (14 jours par défaut).</dd>
@@ -835,15 +972,16 @@ a.pl-titre:hover { text-decoration: underline; }
   </section>
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="pilotage.js?v=20261117b"></script>
-<script src="dash-shim.js?v=20261117b"></script>
+<script src="pilotage.js?v=20261204"></script>
+<script src="dash-shim.js?v=20261204"></script>
 <script src="app.js?v=20261117b"></script>
+<script src="plan.js?v=20261204"></script>
 <script src="config.js?v=20261117b"></script>
 <script src="perso/site.js?v=20261122"></script>
 <script src="geri.js?v=20261117b"></script>
 <script src="voix.js?v=20261117b"></script>
 <script src="musique.js?v=20261117b"></script>
-<script src="assistant.js?v=20261117b"></script>
+<script src="assistant.js?v=20261204"></script>
 <script src="acces.js?v=20261122"></script>
 </body>
 </html>
