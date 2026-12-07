@@ -254,7 +254,7 @@ const projets0712 = [
   { id: 'super-app', projet: 'Irsal' },
 ];
 
-test('revenus : encaissé et gagné non versé, premier euro hors achats du porteur', () => {
+test('revenus : gagné en avant, versé à part, achats du porteur écartés', () => {
   const notion = [
     { date: '2026-11-09', projet_id: 'kitvital', montant: 4.42, etat: 'Gagné (non versé)', ref: 'amazon-partenaires:2026-11-08-09',
       libelle: 'Commissions Amazon Partenaires : 7 articles (achats du porteur) expédiés les 08 et 09/11 (gagnées, non versées, retirables)' },
@@ -266,22 +266,32 @@ test('revenus : encaissé et gagné non versé, premier euro hors achats du port
   const r = P.fusionnerRevenus([], notion, projets0712);
   assert.deepEqual(r.map((x) => [x.etat, x.porteur]), [['Gagné (non versé)', true], ['Encaissé', false], ['Gagné (non versé)', false]]);
   const s = P.syntheseRevenus(r, { jour: '2026-12-07' });
-  // Avant le 07/12, le site affichait 15,84 € « encaissés » pour KitVital.
+  // Au 07/12 : 11,42 € gagnés (la commission d'un client), 0 € versé ; les 4,42 € de tes propres
+  // achats (un test) sont écartés de tous les montants (règle du porteur, 07/12/2026).
+  assert.equal(s.gagne_total, 11.42);
   assert.equal(s.encaisse, 0);
-  assert.equal(s.gagne, 15.84);
-  assert.equal(s.gagne_porteur, 4.42);
-  assert.equal(s.gagne_30j, 15.84, 'les deux lignes ont moins de 30 jours au 07/12');
+  assert.equal(s.gagne, 11.42);
+  assert.equal(s.gagne_total_30j, 11.42);
+  assert.equal(s.lignes_ecartees, 1);
+  assert.equal(s.par_projet.kitvital.gagne_total, 11.42);
   assert.deepEqual(s.projets_premier_euro, ['kitvital'], 'la commission d’un client donne le premier euro');
-  assert.deepEqual(s.mois, [{ mois: '2026-11', encaisse: 0, gagne: 4.42 }, { mois: '2026-12', encaisse: 0, gagne: 11.42 }]);
-  // Les seuls achats du porteur ne donnent pas le premier euro.
-  assert.deepEqual(P.syntheseRevenus([r[0]], { jour: '2026-12-07' }).projets_premier_euro, []);
+  assert.deepEqual(s.mois, [{ mois: '2026-11', encaisse: 0, gagne: 0, total: 0 }, { mois: '2026-12', encaisse: 0, gagne: 11.42, total: 11.42 }]);
+  // Les seuls achats du porteur ne comptent pour rien.
+  const seul = P.syntheseRevenus([r[0]], { jour: '2026-12-07' });
+  assert.deepEqual([seul.gagne_total, seul.projets_premier_euro], [0, []]);
   // Remboursé compte en négatif, même saisi en positif ; une ligne sans État est encaissée.
   const v = P.syntheseRevenus([
     { date: '2026-12-01', projet_id: 'kitvital', montant: '9,90' },
     { date: '2026-12-02', projet_id: 'kitvital', montant: 9.9, etat: 'Remboursé' },
     { date: '2026-10-20', projet_id: 'kitvital', montant: 5, etat: 'Encaissé' },
+    { date: '2026-10-25', projet_id: 'kitvital', montant: 3, etat: 'Gagné (non versé)' },
   ], { jour: '2026-12-07' });
   assert.deepEqual([v.encaisse, v.encaisse_30j, v.encaisse_30j_prec, v.par_projet.kitvital.premier_euro], [5, 0, 5, true]);
+  // Le gagné total additionne le versé et le pas encore versé, aussi sur 30 jours et les 30 d'avant.
+  assert.deepEqual([v.gagne_total, v.gagne_total_30j, v.gagne_total_30j_prec, v.gagne_30j_prec], [8, 0, 8, 3]);
+  // Une commission versée passe de « Gagné (non versé) » à « Encaissé » : elle ne compte qu'une fois.
+  const verse = P.syntheseRevenus([{ ...notion[2], etat: 'Encaissé' }], { jour: '2026-12-07' });
+  assert.deepEqual([verse.gagne_total, verse.encaisse, verse.gagne], [11.42, 11.42, 0]);
   // L'État de la base Notion l'emporte sur une ligne déjà présente dans le journal.
   const j = P.fusionnerRevenus([{ date: '2026-12-06', projet_id: 'kitvital', montant: '11,42', note: 'commission' }], [notion[2]], projets0712);
   assert.equal(j.length, 1);
