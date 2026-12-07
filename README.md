@@ -72,6 +72,18 @@ Demande du porteur du 07/12 (action « Session GERI (dépôt geri) : page princi
 - **Matrice, correctif du 07/12** : l'axe s'appelle « Avancement vers le revenu régulier » (l'avancement suit le barème du rapport : lancé sans revenu 50 à 70 %, premiers revenus 70 à 90 %, rentable 90 à 100 %).
 - Calculs : `pilotage.js` (`syntheseRevenus`, `reperesProjets`, `projetsDeLigne`, `lignesBriefing`, `alertesNouvelles`, `filtrerListe`, `facettesListe`…, testés dans `outils/pilotage.test.mjs`) ; dessin et mémoire : `tableau.js`.
 
+### Interface calmée (revue d'interface du 7 décembre 2026)
+
+Revue faite à la demande du porteur ; il a gardé le thème de nuit, la grande sphère de Geri au centre et toutes les animations. Règles qui en restent :
+
+- **Lumière** : pas de halo hors Geri (sphère, panneau, mise en avant d'un panneau) et la matrice d'arbitrage. Les panneaux sont une surface sombre (`--hud-surface`) avec un filet clair (`--hud-filet`, `--hud-filet2`) ; leurs coins cyan n'apparaissent que quand Geri montre un panneau.
+- **Couleur** : le cyan est l'accent (revenu gagné, action en cours, sélection, focus). Un projet est un point de sa couleur suivi de son nom ; une recommandation, un voyant suivi d'un mot ; une action en retard, un filet rouge à gauche ; une tuile en alerte, son chiffre en ambre. Le revenu est cyan : versé en plein, à verser hachuré.
+- **Texte** : casse de phrase partout (plus de libellés en majuscules espacées), police sans empattement pour les libellés, les phrases et les gros chiffres (chiffres tabulaires) ; la chasse fixe reste aux références (A1), aux dates courtes et aux graduations. Les notes de section tiennent sur une ligne, le détail est dans « Comment lire ce tableau ».
+- **Fiches projets** : un seul voyant (la recommandation), l'étape et la dynamique écrites, une barre d'avancement simple, potentiel et effort en « 3/5 ».
+- **Matrice** : dans l'hologramme, les étiquettes s'écartent des autres étiquettes et des sphères ; sur un téléphone (560 px et moins), la matrice s'ouvre en vue plane.
+- **Trajectoires** : sans filtre de halo, qui effaçait une ligne parfaitement plate (Growth Hiring à 30 % sur toute la période).
+- Geri et l'assistant (`geri-*`, `ia-*`) n'ont pas été touchés.
+
 ## Plan et actions à venir (4 décembre 2026)
 
 Deuxième page du site, ouverte par le lien « Plan et actions » en haut (adresse `…/geri/#plan`) ; « Tableau de bord » ramène au reste.

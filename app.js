@@ -195,6 +195,12 @@ document.querySelectorAll('[data-vue]').forEach((b) => {
   });
 });
 
+// Sur un téléphone, la matrice s'ouvre en vue plane : l'hologramme y est trop petit pour être lu (revue d'interface, 07/12/2026).
+if (window.matchMedia && window.matchMedia('(max-width: 560px)').matches) {
+  document.querySelectorAll('[data-vue]').forEach((x) => x.setAttribute('aria-pressed', String(x.getAttribute('data-vue') === 'plan')));
+  document.querySelectorAll('[data-vue-panel]').forEach((p) => { p.hidden = p.getAttribute('data-vue-panel') !== 'plan'; });
+}
+
 // Tri des fiches (contrôle fixe).
 document.querySelectorAll('.pp-tri').forEach((sel) => {
   sel.addEventListener('change', () => { PP.tri = sel.value; dash.draw('cartes'); });
@@ -441,8 +447,8 @@ function rendreHolo(st, t) {
   ctx.fillStyle = 'rgba(132,167,189,.95)';
   ctx.textAlign = 'center';
   [0, 50, 100].forEach((v) => { const p = proj(-1 + v / 50, 0, -1.13); ctx.fillText(v + ' %', p.x, p.y); });
-  const ax = proj(0, 0, -1.3); ctx.fillStyle = C.cyan; ctx.fillText('AVANCEMENT →', ax.x, ax.y);
-  const az = proj(-1.28, 0, 0); ctx.fillText('EFFORT ↗', az.x, az.y);
+  const ax = proj(0, 0, -1.3); ctx.fillStyle = C.cyan; ctx.fillText('Avancement →', ax.x, ax.y);
+  const az = proj(-1.28, 0, 0); ctx.fillText('Effort ↗', az.x, az.y);
   // Colonnes
   const entree = st.anim ? Math.min(1, Math.max(0, (t - st.t0 - 150) / 1300)) : 1;
   const hauteur = 1 - Math.pow(1 - entree, 3);
@@ -457,6 +463,29 @@ function rendreHolo(st, t) {
     return { p, x, z, y, base, haut, d: base.d };
   }).sort((a, b) => b.d - a.d);
   st.pts = [];
+  // Étiquettes : à droite du sommet, sinon à gauche, sinon décalées vers le bas, pour ne jamais se chevaucher (07/12/2026).
+  const places = [];
+  const chevauche = (b) => places.some((q) => b.x < q.x + q.w && b.x + b.w > q.x && b.y < q.y + q.h && b.y + b.h > q.y);
+  const placer = (it, r) => {
+    ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif';
+    const w1 = ctx.measureText(it.p.nom_court || it.p.projet).width;
+    ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+    const w = Math.max(w1, ctx.measureText(`${it.p.avancement}% · P${it.p.potentiel} · E${it.p.effort}`).width) + 4;
+    const h = 28;
+    for (let k = 0; k < 6; k++) {
+      for (const cote of [1, -1]) {
+        const x = cote > 0 ? it.haut.x + r + 6 : it.haut.x - r - 6 - w;
+        const b = { x, y: it.haut.y - 14 + k * 15, w, h, cote };
+        if (!chevauche(b)) { places.push(b); return b; }
+      }
+    }
+    const b = { x: it.haut.x + r + 6, y: it.haut.y - 14, w, h, cote: 1 };
+    places.push(b);
+    return b;
+  };
+  // Les sommets des colonnes sont des obstacles : une étiquette ne passe pas sur la sphère d'un autre projet.
+  for (const it of items) { const r = Math.max(4, it.haut.s * 0.05) + 2; places.push({ x: it.haut.x - r, y: it.haut.y - r, w: 2 * r, h: 2 * r }); }
+  for (const it of [...items].sort((a, b) => a.haut.y - b.haut.y)) it.etiq = placer(it, Math.max(4, it.haut.s * 0.05));
   for (const it of items) {
     const col = recoCouleur(it.p.recommandation);
     const actif = st.hover === it.p.id;
@@ -478,14 +507,17 @@ function rendreHolo(st, t) {
     rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.35, col); rg.addColorStop(1, col + '22');
     ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(it.haut.x, it.haut.y, r, 0, 2 * Math.PI); ctx.fill();
     ctx.restore();
-    // étiquette
-    ctx.textAlign = 'left';
+    // étiquette, à la place que placer() lui a trouvée ; un trait la relie au sommet quand elle en est écartée
+    const e = it.etiq;
+    const ex = e.cote > 0 ? e.x : e.x + e.w;
+    if (Math.abs(e.y + 14 - it.haut.y) > 2) ligne({ x: it.haut.x, y: it.haut.y }, { x: ex - e.cote * 2, y: e.y + 8 }, 'rgba(220,246,255,.25)');
+    ctx.textAlign = e.cote > 0 ? 'left' : 'right';
     ctx.font = `${actif ? 600 : 500} 12px ui-sans-serif, system-ui, sans-serif`;
     ctx.fillStyle = actif ? '#ffffff' : 'rgba(220,246,255,.92)';
-    ctx.fillText(it.p.nom_court || it.p.projet, it.haut.x + r + 6, it.haut.y - 2);
+    ctx.fillText(it.p.nom_court || it.p.projet, ex, e.y + 12);
     ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
     ctx.fillStyle = col;
-    ctx.fillText(`${it.p.avancement}% · P${it.p.potentiel} · E${it.p.effort}`, it.haut.x + r + 6, it.haut.y + 11);
+    ctx.fillText(`${it.p.avancement}% · P${it.p.potentiel} · E${it.p.effort}`, ex, e.y + 25);
     st.pts.push({ p: it.p, sx: it.haut.x, sy: it.haut.y });
   }
 }
@@ -522,8 +554,8 @@ dash.draw('matrice', (n) => {
   const ay = svg.append('g').attr('transform', `translate(${m.left},0)`)
     .call(d3.axisLeft(y).tickValues([1, 2, 3, 4, 5]).tickFormat(d3.format('d')).tickSizeOuter(0));
   [ax, ay].forEach(axeStyle);
-  svg.append('text').attr('x', (m.left + W - m.right) / 2).attr('y', H - 8).attr('text-anchor', 'middle').text(W < 420 ? 'AVANCEMENT (REVENU RÉGULIER)' : 'AVANCEMENT VERS LE REVENU RÉGULIER');
-  svg.append('text').attr('transform', `translate(12,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('POTENTIEL À 12 MOIS (1 À 5)');
+  svg.append('text').attr('x', (m.left + W - m.right) / 2).attr('y', H - 8).attr('text-anchor', 'middle').text(W < 420 ? 'Avancement (revenu régulier)' : 'Avancement vers le revenu régulier');
+  svg.append('text').attr('transform', `translate(12,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('Potentiel à 12 mois (1 à 5)');
   const vus = new Map();
   const pts = projets.map((p) => {
     const cle = `${p.avancement}|${p.potentiel}`;
@@ -652,14 +684,11 @@ dash.draw('rev-mois', (n) => {
   const y = d3.scaleLinear([Math.min(0, d3.min(mois, (d) => d.verse)), d3.max(mois, haut) || 1], [H - m.bottom, m.top]).nice();
   const svg = d3.select(n).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
     .attr('role', 'img').attr('aria-label', 'Revenus par mois, en euros : ' + mois.map((d) => `${fmtMois(parseJour(d.mois + '-01'))}, ${euros(d.montant)} gagnés dont ${verses(d.verse)}`).join(' ; '));
-  const glow = lueur(svg, 'hud-glow-mois', 3);
-  const defs = svg.select('defs');
-  const grad = defs.append('linearGradient').attr('id', 'hud-bar-grad').attr('x1', 0).attr('x2', 0).attr('y1', 1).attr('y2', 0);
-  grad.append('stop').attr('offset', '0%').attr('stop-color', C.cyan).attr('stop-opacity', 0.25);
-  grad.append('stop').attr('offset', '100%').attr('stop-color', C.ok).attr('stop-opacity', 0.95);
+  // Le revenu porte l'accent cyan : versé en plein, à verser hachuré (revue d'interface, 07/12/2026).
+  const defs = svg.append('defs');
   const hach = defs.append('pattern').attr('id', 'pl-hachures').attr('width', 6).attr('height', 6).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
-  hach.append('rect').attr('width', 6).attr('height', 6).style('fill', 'rgba(180,140,255,.12)');
-  hach.append('rect').attr('width', 2.5).attr('height', 6).style('fill', C.violet);
+  hach.append('rect').attr('width', 6).attr('height', 6).style('fill', 'rgba(77,227,255,.1)');
+  hach.append('rect').attr('width', 2.5).attr('height', 6).style('fill', C.cyan);
   svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(4).tickFormat((v) => euros(v)).tickSize(-(W - m.left - m.right)))
     .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'rgba(77,227,255,.1)'); g.selectAll('text').attr('font-size', null).attr('font-family', null); });
   const pas = Math.ceil(mois.length / Math.max(1, Math.floor((W - m.left) / 70)));
@@ -674,11 +703,11 @@ dash.draw('rev-mois', (n) => {
   const g = svg.append('g');
   const bars = g.selectAll('rect.pl-enc').data(mois).join('rect').attr('class', 'pl-enc')
     .attr('x', bx).attr('width', bw).attr('rx', 3)
-    .style('fill', 'url(#hud-bar-grad)').attr('filter', glow)
+    .style('fill', C.cyan)
     .each(function (d) { marquer(this, 'revenu_mensuel', 'montant', 'mois=' + encodeURIComponent(d.mois)); });
   const gagnes = g.selectAll('rect.pl-gag').data(mois.filter((d) => d.gagne > 0)).join('rect').attr('class', 'pl-gag')
     .attr('x', bx).attr('width', bw).attr('rx', 3)
-    .style('fill', 'url(#pl-hachures)').style('stroke', C.violet).style('stroke-width', 1)
+    .style('fill', 'url(#pl-hachures)').style('stroke', C.cyan).style('stroke-width', 1)
     .each(function (d) { marquer(this, 'revenu_mensuel', 'montant', 'mois=' + encodeURIComponent(d.mois)); })
     .attr('y', (d) => y(Math.max(0, d.verse) + d.gagne)).attr('height', (d) => Math.abs(y(Math.max(0, d.verse)) - y(Math.max(0, d.verse) + d.gagne)));
   [bars, gagnes].forEach((b) => b.on('pointerenter pointermove', montrer).on('pointerleave', () => tip.cacher()));
@@ -719,7 +748,6 @@ dash.draw('cartes', (n) => {
   });
   const anim = mouvement() && premiereFois('cartes');
   const incliner = mouvement() && survol();
-  const pips = (v, cls) => { const b = el('span', 'hud-pips' + (cls ? ' ' + cls : '')); for (let i = 1; i <= 5; i++) b.appendChild(el('i', i <= (Number(v) || 0) ? 'on' : null)); return b; };
   const cartes = projets.map((p, idx) => {
     const ou = ouId(p.id);
     const col = recoCouleur(p.recommandation);
@@ -743,9 +771,9 @@ dash.draw('cartes', (n) => {
     const reco = el('span', 'hud-chip hud-chip-reco');
     reco.append(el('i'), marquer(el('span', null, p.recommandation || '—'), 'projets', 'recommandation', ou));
     reco.firstChild.style.background = col;
-    const dyn = el('span', 'hud-chip');
-    const dd = el('i'); dd.style.background = dynCouleur(p.dynamique); dd.style.boxShadow = `0 0 6px ${dynCouleur(p.dynamique)}`;
-    dyn.append(dd, marquer(el('span', null, p.dynamique || '—'), 'projets', 'dynamique', ou));
+    // Un seul voyant par fiche, celui de la recommandation ; la dynamique est écrite (revue d'interface, 07/12/2026).
+    const dyn = el('span', 'hud-chip hud-chip-dyn');
+    dyn.append(marquer(el('span', null, p.dynamique || '—'), 'projets', 'dynamique', ou));
     chips.append(reco, marquer(el('span', 'hud-chip', p.etape || '—'), 'projets', 'etape', ou), dyn);
     const prog = el('div', 'hud-prog');
     const segs = el('div', 'hud-segs');
@@ -777,10 +805,10 @@ dash.draw('cartes', (n) => {
     if (Number(rv.revenu_cumule)) revenu.append(document.createTextNode(Math.abs(rv.revenu_cumule) >= 2 ? ' gagnés' : ' gagné'), el('small', 'pl-verse', ` · dont ${verses(rv.verse)}`));
     ligne('Revenu', revenu);
     const pot = el('span');
-    pot.append(pips(p.potentiel), marquer(el('span', null, p.potentiel), 'projets', 'potentiel', ou), document.createTextNode('/5'));
+    pot.append(marquer(el('span', null, p.potentiel), 'projets', 'potentiel', ou), document.createTextNode('/5'));
     ligne('Potentiel', pot);
     const eff = el('span');
-    eff.append(pips(p.effort, 'hud-pips-effort'), marquer(el('span', null, p.effort), 'projets', 'effort', ou), document.createTextNode('/5'));
+    eff.append(marquer(el('span', null, p.effort), 'projets', 'effort', ou), document.createTextNode('/5'));
     ligne('Effort', eff);
     ligne('Suite', marquer(el('span', null, p.prochaine_etape || '—'), 'projets', 'prochaine_etape', ou));
     if (p.blocages) ligne('Blocage', marquer(el('span', 'hud-blk', p.blocages), 'projets', 'blocages', ou));
@@ -839,7 +867,6 @@ dash.draw('evolution', (n) => {
   const y = d3.scaleLinear([0, 100], [H - m.bottom, m.top]);
   const svg = d3.select(n).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
     .attr('role', 'img').attr('aria-label', 'Avancement de chaque projet, rapport après rapport, en pourcentage');
-  const glow = lueur(svg, 'hud-glow-evol', 2.5);
   svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickFormat((v) => v + ' %').tickSize(-(W - m.left - m.right)))
     .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'rgba(77,227,255,.1)'); g.selectAll('text').attr('font-size', null).attr('font-family', null); });
   svg.append('g').attr('transform', `translate(0,${H - m.bottom})`)
@@ -851,15 +878,16 @@ dash.draw('evolution', (n) => {
   for (const sr of series) {
     const col = couleur.get(sr.id);
     if (sr.pts.length > 1) {
-      const p = svg.append('path').datum(sr.pts).attr('d', trace).style('fill', 'none').style('stroke', col).style('stroke-width', 2).attr('filter', glow);
+      // Sans halo : un filtre SVG sur une ligne parfaitement plate (hauteur nulle) la fait disparaître (07/12/2026).
+      const p = svg.append('path').datum(sr.pts).attr('d', trace).style('fill', 'none').style('stroke', col).style('stroke-width', 2);
       const L = p.node().getTotalLength ? p.node().getTotalLength() : 0;
       if (anim && L) p.attr('stroke-dasharray', `${L} ${L}`).attr('stroke-dashoffset', L).transition().duration(1400).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0);
     }
     const der = sr.pts[sr.pts.length - 1];
     svg.append('circle').attr('class', 'hud-glowdot').attr('cx', x(der.d)).attr('cy', y(der.v)).attr('r', 9).style('fill', col).style('opacity', 0.25);
     svg.append('g').selectAll('circle').data(sr.pts).join('circle')
-      .attr('cx', (r) => x(r.d)).attr('cy', (r) => y(r.v)).attr('r', 4.5)
-      .style('fill', col).attr('filter', glow)
+      .attr('cx', (r) => x(r.d)).attr('cy', (r) => y(r.v)).attr('r', 4)
+      .style('fill', col)
       .each(function (r) { marquer(this, 'rapports', 'avancement', 'date=' + encodeURIComponent(r.date) + '&projet_id=' + encodeURIComponent(r.projet_id)); })
       .on('pointerenter pointermove', (event, r) => tip.montrer(event, sr.nom, [jourLisible(r.date), `Avancement : ${r.v} %`, `Recommandation : ${r.recommandation || '—'}`]))
       .on('pointerleave', () => tip.cacher());
@@ -868,7 +896,7 @@ dash.draw('evolution', (n) => {
   leg.style.marginTop = '12px';
   for (const sr of series) {
     const sp = el('span');
-    const d = el('i', 'hud-dot'); d.style.background = couleur.get(sr.id); d.style.boxShadow = `0 0 8px ${couleur.get(sr.id)}`;
+    const d = el('i', 'hud-dot'); d.style.background = couleur.get(sr.id);
     sp.append(d, document.createTextNode(sr.nom));
     leg.appendChild(sp);
   }
@@ -991,7 +1019,7 @@ dash.draw('sources', (n) => {
   for (const s of liste) {
     const [lib, col] = ETAT_SOURCE[s.etat] || ETAT_SOURCE.attente;
     const li = el('li');
-    const d = el('i', 'hud-dot'); d.style.background = col; d.style.boxShadow = `0 0 8px ${col}`;
+    const d = el('i', 'hud-dot'); d.style.background = col;
     li.append(d, el('span', 'pl-source-nom', s.nom), el('span', 'pl-source-etat', lib + (s.date ? ' · ' + jourLisible(s.date, fmtJourCourt) : '') + (s.note ? ' · ' + s.note : '')));
     ul.appendChild(li);
   }

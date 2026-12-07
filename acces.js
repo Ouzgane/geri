@@ -13,6 +13,7 @@
   const btn = document.getElementById('acces-btn');
   const verrou = document.getElementById('verrouiller');
   const publie = document.getElementById('publie-le');
+  const publieBloc = document.getElementById('publie-bloc');
   const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } };
@@ -36,6 +37,7 @@
     if (publie && env.publie_le) {
       const d = new Date(env.publie_le);
       publie.textContent = d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      if (publieBloc) publieBloc.hidden = false;
     }
     window.PILOTAGE.charger(paquet);
     // L'assistant dérive son jeton d'accès du mot de passe ; le mot de passe lui-même n'est pas envoyé.
