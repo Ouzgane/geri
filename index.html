@@ -571,21 +571,21 @@ a.pl-titre:hover { text-decoration: underline; }
 .pl-suite:hover { color: #ffffff; }
 .pl-suite[hidden] { display: none; }
 
-/* Revenus : encaissé et gagné non versé */
-.pl-pod-gagne b { color: var(--hud-violet) !important; }
+/* Revenus : le gagné en avant, le versé en petit (règle du porteur, 07/12/2026) */
+.pl-verse { font-size: 11px; color: var(--hud-muted); font-weight: 400; }
+.pl-pod-verse { font-size: 11px; }
 .pl-rev-piste { height: 10px; }
 .hud-track > i.pl-gagne { background: repeating-linear-gradient(135deg, var(--hud-violet) 0 2.5px, rgba(180, 140, 255, .14) 2.5px 6px); box-shadow: 0 0 10px rgba(180, 140, 255, .45); border-radius: 0 4px 4px 0; }
 .pl-rev-nom { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-rev-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .pl-rev-val b { font-weight: 500; }
-.pl-rev-val small { font-size: 10.5px; color: var(--hud-violet); white-space: nowrap; }
+.pl-rev-val small { font-size: 10.5px; white-space: nowrap; }
 .pl-rev-legende { margin-top: 14px; }
 .pl-rev-legende i { width: 18px; height: 8px; border-radius: 2px; display: inline-block; }
 .pl-cle-enc { background: linear-gradient(90deg, var(--hud-cyan), var(--hud-ok)); }
 .pl-cle-gagne { background: repeating-linear-gradient(135deg, var(--hud-violet) 0 2.5px, rgba(180, 140, 255, .14) 2.5px 6px); }
 .pl-cle-obj { width: 2px !important; height: 12px !important; background: var(--hud-warn); }
 .pl-rev-sans { margin-top: 10px !important; }
-.pl-carte-gagne { color: var(--hud-violet); }
 
 @media (pointer: coarse) {
   .pl-som-liens a, .pl-som-actions button, .pl-puce, .pl-effacer, .pl-recherche input, .pl-tri select, .pl-seg .hud-seg-b { min-height: 44px; }
@@ -967,10 +967,10 @@ a.pl-titre:hover { text-decoration: underline; }
     <svg class="geri-liens" id="geri-liens" aria-hidden="true"></svg>
     <div class="geri-col">
       <div class="hud-panel hud-pod" id="kpi-total">
-        <div class="hud-pod-label">Revenu encaissé</div>
+        <div class="hud-pod-label">Revenu gagné</div>
         <div class="hud-pod-val dash-skeleton" data-draw="k-total" data-source="kpi" data-field="total" data-row="0">—</div>
         <div class="hud-pod-sub">30 derniers jours : <b data-draw="k-30j" class="dash-skeleton" data-source="kpi" data-field="total_30j" data-row="0">—</b> · Au premier euro : <b><span data-draw="k-nbrev" class="dash-skeleton" data-source="kpi" data-field="nb_avec_revenu" data-row="0">—</span> / <span data-draw="k-nb" class="dash-skeleton" data-source="kpi" data-field="nb_projets" data-row="0">—</span></b></div>
-        <div class="hud-pod-sub pl-pod-gagne pl-vide" data-draw="k-gagne" data-source="kpi"></div>
+        <div class="hud-pod-sub pl-pod-verse" data-draw="k-verse" data-source="kpi"></div>
         <i class="hud-pod-bar"></i>
       </div>
       <div class="hud-panel hud-pod" id="kpi-visites">
@@ -1147,11 +1147,11 @@ a.pl-titre:hover { text-decoration: underline; }
       <span class="pl-resume" data-resume="revenus"></span><i class="hud-rule"></i>
     </div>
     <div class="pl-repli-corps" id="revenus-corps">
-    <p class="hud-note">Par projet, deux chiffres distincts : l'encaissé (trait plein, remboursements déduits) et le gagné pas encore versé (hachuré, par exemple une commission Amazon avant son paiement), qui n'est pas un revenu. Le trait orange marque ton objectif mensuel quand tu en fixes un.</p>
+    <p class="hud-note">Par projet, le revenu gagné : la barre entière. Dedans, le déjà versé en trait plein (remboursements déduits) et le pas encore versé hachuré, par exemple une commission Amazon avant son paiement. Le trait orange marque ton objectif mensuel quand tu en fixes un.</p>
     <div class="hud-panel"><div class="hud-chart" id="revenus-projets" data-draw="rev-projets" data-source="revenu_par_projet"></div></div>
     <h3 class="hud-h3">Par mois</h3>
     <div class="hud-chart" id="revenus-mois" data-draw="rev-mois" data-source="revenu_mensuel"></div>
-    <p class="hud-note">Les ventes Payhip arrivent seules dans la base Notion « Revenus » (webhook signé), et s'ajoutent ici sans doublon. Pour un autre encaissement, dis-le à Claude, ou ajoute une ligne à la base « Revenus » ou au fichier « Journal des revenus » : date (AAAA-MM-JJ), projet, montant en euros, type, note. Une commission gagnée mais pas encore payée porte l'État « Gagné (non versé) » dans la base, puis « Encaissé » au versement ; une ligne qui vient de tes propres achats le dit dans son libellé ou sa note (« achats du porteur »).</p>
+    <p class="hud-note">Les ventes Payhip arrivent seules dans la base Notion « Revenus » (webhook signé), et s'ajoutent ici sans doublon. Pour un autre encaissement, dis-le à Claude, ou ajoute une ligne à la base « Revenus » ou au fichier « Journal des revenus » : date (AAAA-MM-JJ), projet, montant en euros, type, note. Une commission gagnée mais pas encore payée porte l'État « Gagné (non versé) » dans la base, puis « Encaissé » au versement ; une ligne qui vient de tes propres achats le dit dans son libellé ou sa note (« achats du porteur ») et n'entre dans aucun montant.</p>
     </div>
   </section>
 
@@ -1211,7 +1211,7 @@ a.pl-titre:hover { text-decoration: underline; }
     <summary>Comment lire ce tableau</summary>
     <dl>
       <dt>Avancement</dt><dd>De 0 à 100 %, vers le revenu régulier (pas seulement le premier euro). Idée : 0 à 10. Conception : 10 à 30. Construction : 30 à 50. Lancé, sans revenu : 50 à 70. Premiers revenus : 70 à 90. Rentable : 90 à 100.</dd>
-      <dt>Premier euro</dt><dd>Un projet l’a dès une ligne « Encaissé » dans la base Revenus, ou une ligne « Gagné (non versé) » qui ne vient pas de tes propres achats (ta règle du 07/12/2026). « Le plus proche du premier euro » est le plus avancé de ceux qui ne l’ont pas encore.</dd>
+      <dt>Premier euro</dt><dd>Un projet l’a dès son premier euro gagné : une ligne « Encaissé » ou « Gagné (non versé) » dans la base Revenus, hors tes propres achats (ta règle du 07/12/2026). « Le plus proche du premier euro » est le plus avancé de ceux qui ne l’ont pas encore.</dd>
       <dt>Potentiel</dt><dd>De 1 à 5 : le revenu que le projet peut raisonnablement produire dans les 12 mois. Estimation de Claude, que tu peux corriger.</dd>
       <dt>Effort restant</dt><dd>De 1 à 5 : le travail et l'argent à engager avant le premier revenu.</dd>
       <dt>Recommandation</dt><dd>Proposée par Claude à chaque rapport, à partir de l'activité constatée, du revenu et des blocages. « À arbitrer » signale un choix qui t'appartient.</dd>
@@ -1224,7 +1224,7 @@ a.pl-titre:hover { text-decoration: underline; }
       <dt>Critère d'arrêt</dt><dd>Le tien : un seuil daté (par exemple « moins de 3 ventes au 31 décembre ») que le rapport du matin vérifie à sa date. Avec l'objectif de revenu mensuel, c'est à toi de le fixer.</dd>
       <dt>Sources</dt><dd>Plausible (audience, lecture seule), Payhip (ventes reçues par webhook), GitHub (lecture seule) et le dossier Drive « GERI : relevés à déposer » pour ce qu'aucun agent ne peut lire (KDP, Partenaires Amazon). Une source « éteinte » attend sa clé.</dd>
       <dt>Audience</dt><dd>Visites Plausible de chaque site (une visite est une session), sur les 30 et 7 derniers jours complets, comparées aux 30 et 7 jours précédents. La tendance prolonge la pente des 4 dernières semaines ; la projection vers une cible prolonge le cumul glissant sur 30 jours. Ce ne sont pas des prévisions.</dd>
-      <dt>Revenus</dt><dd>Deux chiffres, jamais additionnés. Encaissé : les lignes « Encaissé » de la base Revenus et du journal, les remboursements déduits. Gagné, pas encore versé : les lignes « Gagné (non versé) », par exemple une commission Amazon avant son paiement ; ce n’est pas un revenu tant qu’elle n’est pas versée. Aucun montant estimé.</dd>
+      <dt>Revenus</dt><dd>En avant, le revenu gagné : tout ce qui est gagné, versé ou pas encore (ton choix du 07/12/2026). En petit, le déjà versé : les lignes « Encaissé » de la base Revenus et du journal, les remboursements déduits. Le reste est gagné mais pas encore versé (État « Gagné (non versé) »), par exemple une commission Amazon avant son paiement ; à son versement, la même ligne passe à « Encaissé », sans compter deux fois. Les lignes de tes propres achats (un test) n’entrent dans aucun montant. Aucun montant estimé.</dd>
       <dt>Replier, filtrer</dt><dd>Un clic (ou Entrée) sur le titre d’une section ou d’un bloc du briefing le replie ; le sommaire en haut mène à chaque section, avec « Tout replier » et « Tout déplier ». Un bloc replié qui a du nouveau depuis ta dernière lecture porte une pastille avec le nombre de lignes nouvelles. Le briefing et ta liste se filtrent par projet (une ligne qui cite deux projets est sous chacun, une ligne sans projet sous « Pilotage ») ; ta liste aussi par qui agit, par retard et par recherche. Ces choix restent dans ce navigateur ; « Effacer les filtres » les remet à zéro.</dd>
       <dt>Nouveau</dt><dd>Un point d’attention absent du rapport précédent. Il est comparé par son en-tête (le texte avant le premier « : »), pas mot à mot : une alerte reformulée ou dont le compteur « Ne jour » avance n’est pas nouvelle.</dd>
       <dt>Accès</dt><dd>Les données sont chiffrées (AES-256) et ne se lisent qu'avec le mot de passe, directement dans ton navigateur. « Verrouiller » efface le mot de passe mémorisé sur cet appareil.</dd>
@@ -1264,18 +1264,18 @@ a.pl-titre:hover { text-decoration: underline; }
   </section>
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="pilotage.js?v=20261207"></script>
+<script src="pilotage.js?v=20261207c"></script>
 <script src="dash-shim.js?v=20261204"></script>
-<script src="app.js?v=20261207"></script>
+<script src="app.js?v=20261207c"></script>
 <script src="detail.js?v=20261204"></script>
-<script src="tableau.js?v=20261207"></script>
+<script src="tableau.js?v=20261207c"></script>
 <script src="plan.js?v=20261207"></script>
 <script src="config.js?v=20261207"></script>
 <script src="perso/site.js?v=20261122"></script>
 <script src="geri.js?v=20261117b"></script>
 <script src="voix.js?v=20261117b"></script>
 <script src="musique.js?v=20261117b"></script>
-<script src="assistant.js?v=20261207b"></script>
+<script src="assistant.js?v=20261207c"></script>
 <script src="acces.js?v=20261122"></script>
 </body>
 </html>

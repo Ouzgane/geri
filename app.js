@@ -3,12 +3,13 @@
 // Les calculs du pilotage sont dans pilotage.js, partagés avec Geri (mêmes références A1, A2…).
 const PC = window.PILOTAGE_CALCULS;
 
-// Revenus (07/12/2026) : l'encaissé (lignes « Encaissé », « Remboursé » en négatif) et le gagné non
-// versé (« Gagné (non versé) », par exemple une commission Amazon avant paiement) sont deux chiffres
-// distincts ; seul l'encaissé est un revenu. Calcul dans pilotage.js (PC.syntheseRevenus).
+// Revenus (règle du porteur, 07/12/2026) : le chiffre mis en avant est le revenu gagné, versé ou pas
+// encore (une commission Amazon gagnée compte dès qu'elle est gagnée) ; le versé (lignes « Encaissé »,
+// « Remboursé » en négatif) est montré en petit. Les lignes de tes propres achats sont écartées.
+// Calcul dans pilotage.js (PC.syntheseRevenus).
 dash.calc('revenu_par_projet', {
   title: 'Revenu par projet',
-  description: 'Encaissé et gagné non versé de chaque projet, au total et sur les 30 derniers jours, et premier euro.',
+  description: 'Revenu gagné de chaque projet (versé ou pas encore), au total et sur les 30 derniers jours, dont le versé, et premier euro.',
   inputs: ['projets', 'revenus'],
   fn: (projets, revenus) => {
     const R = PC.syntheseRevenus(revenus);
@@ -17,10 +18,11 @@ dash.calc('revenu_par_projet', {
       return {
         id: projet.id,
         projet: projet.projet,
-        revenu_cumule: x.encaisse || 0,
-        revenu_30j: x.encaisse_30j || 0,
+        // Le chiffre mis en avant est le gagné, versé ou pas encore (règle du porteur, 07/12/2026).
+        revenu_cumule: x.gagne_total || 0,
+        revenu_30j: x.gagne_total_30j || 0,
+        verse: x.encaisse || 0,
         gagne: x.gagne || 0,
-        gagne_porteur: x.gagne_porteur || 0,
         premier_euro: !!x.premier_euro,
         objectif_mensuel: projet.objectif_mensuel ?? null,
       };
@@ -30,7 +32,7 @@ dash.calc('revenu_par_projet', {
 
 dash.calc('kpi', {
   title: 'Indicateurs du portefeuille',
-  description: 'Revenu encaissé (total, 30 derniers jours et les 30 précédents), gagné non versé, projets au premier euro, décisions en attente et prises, projet le plus proche du premier euro, avancement moyen, tâches planifiées actives.',
+  description: 'Revenu gagné, versé ou pas encore (total, 30 derniers jours et les 30 précédents), dont le versé, projets au premier euro, décisions en attente et prises, projet le plus proche du premier euro, avancement moyen, tâches planifiées actives.',
   inputs: ['projets', 'revenus'],
   fn: (projets, revenus) => {
     const R = PC.syntheseRevenus(revenus);
@@ -40,12 +42,14 @@ dash.calc('kpi', {
       .sort((a, b) => Number(b.avancement) - Number(a.avancement));
     const nom = (id) => { const p = projets.find((x) => x.id === id); return p ? p.nom_court || p.projet : id; };
     return [{
-      total: R.encaisse,
-      total_30j: R.encaisse_30j,
-      total_30j_precedents: R.encaisse_30j_prec,
+      // Revenu gagné (versé ou pas encore) en avant, le versé à part (règle du porteur, 07/12/2026).
+      total: R.gagne_total,
+      total_30j: R.gagne_total_30j,
+      total_30j_precedents: R.gagne_total_30j_prec,
+      verse: R.encaisse,
+      verse_30j: R.encaisse_30j,
       gagne: R.gagne,
-      gagne_porteur: R.gagne_porteur,
-      gagne_projets: Object.keys(R.par_projet).filter((id) => R.par_projet[id].gagne > 0).map(nom),
+      gagne_projets: Object.keys(R.par_projet).filter((id) => R.par_projet[id].gagne_total > 0).map(nom),
       nb_projets: projets.length,
       nb_avec_revenu: projets.filter((projet) => avecRevenu.has(projet.id)).length,
       // Décision vide (« À décider ») ou laissée « À arbitrer » dans Notion : la décision reste à prendre.
@@ -61,9 +65,9 @@ dash.calc('kpi', {
 
 dash.calc('revenu_mensuel', {
   title: 'Revenus par mois',
-  description: 'Encaissé et gagné non versé, mois par mois.',
+  description: 'Revenu gagné mois par mois, dont le versé et le pas encore versé.',
   inputs: ['revenus'],
-  fn: (revenus) => PC.syntheseRevenus(revenus).mois.map((m) => ({ mois: m.mois, montant: m.encaisse, gagne: m.gagne })),
+  fn: (revenus) => PC.syntheseRevenus(revenus).mois.map((m) => ({ mois: m.mois, montant: m.total, verse: m.encaisse, gagne: m.gagne })),
 });
 
 // ---------- Outils partagés ----------
@@ -126,9 +130,11 @@ const marquer = (n, source, champ, ou) => {
 };
 const ouId = (id) => 'id=' + encodeURIComponent(id);
 const lignesTexte = (v) => String(v ?? '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
-// Lignes d'infobulle sur le revenu d'un projet : encaissé, puis gagné non versé s'il y en a.
-const lignesRevenu = (r) => [`Revenu encaissé : ${euros(r ? r.revenu_cumule : 0)}`,
-  ...(r && r.gagne > 0 ? [`Gagné, pas encore versé : ${euros(r.gagne)}${r.gagne_porteur > 0 ? ` (dont ${euros(r.gagne_porteur)} sur tes achats)` : ''}`] : [])];
+// « 11,42 € versés », « 0 € versé ».
+const verses = (v) => `${euros(v)} ${Math.abs(Number(v) || 0) >= 2 ? 'versés' : 'versé'}`;
+// Lignes d'infobulle sur le revenu d'un projet : le gagné, puis le versé et le pas encore versé.
+const lignesRevenu = (r) => [`Revenu gagné : ${euros(r ? r.revenu_cumule : 0)}`,
+  `Dont ${verses(r ? r.verse : 0)}${r && r.gagne > 0 ? `, ${euros(r.gagne)} à verser` : ''}`];
 const derniersRapports = (rapports) => {
   const parProjet = new Map();
   for (const r of rapports) {
@@ -223,31 +229,25 @@ texte('k-auto', ['kpi'], (k) => kpi0(k).nb_automatisations);
 texte('s-titre', ['syntheses'], (s) => synth0(s).titre);
 texte('s-texte', ['syntheses'], (s) => synth0(s).synthese, true);
 
-// Phrase d'accueil sur le revenu : l'encaissé d'abord, le gagné non versé à part (07/12/2026).
+// Phrase d'accueil sur le revenu : le gagné en avant, le versé en petit (règle du porteur, 07/12/2026).
 dash.draw('lede-revenu', (n) => {
   const s = statut('kpi');
   if (s !== 'ok') { n.textContent = s === 'loading' ? '' : '—'; return; }
   const k = kpi0(dash.data('kpi').data);
-  const b = (t) => el('b', null, t);
   const parts = Number(k.total) !== 0
-    ? [document.createTextNode('Revenu encaissé : '), b(euros(k.total)), document.createTextNode(` au total, dont ${euros(k.total_30j)} sur les 30 derniers jours.`)]
-    : [document.createTextNode('Aucun revenu encaissé pour l’instant.')];
-  if (Number(k.gagne) > 0) {
-    parts.push(document.createTextNode(' Gagné, pas encore versé : '), b(euros(k.gagne)));
-    parts.push(document.createTextNode(`${k.gagne_projets.length ? ' (' + k.gagne_projets.join(', ') + ')' : ''}${Number(k.gagne_porteur) > 0 ? `, dont ${euros(k.gagne_porteur)} sur tes propres achats` : ''}.`));
-  }
+    ? [document.createTextNode('Revenu gagné : '), el('b', null, euros(k.total)),
+      document.createTextNode(` au total${k.gagne_projets.length ? ' (' + k.gagne_projets.join(', ') + ')' : ''}, dont ${euros(k.total_30j)} sur les 30 derniers jours. `),
+      el('small', 'pl-verse', `Versé : ${euros(k.verse)}.`)]
+    : [document.createTextNode('Aucun revenu gagné pour l’instant.')];
   parts.push(document.createTextNode(' '));
   n.replaceChildren(...parts);
 });
 
-// Gagné non versé, sous le revenu encaissé (rien quand il n'y en a pas).
-// (Une classe et non l'attribut hidden : dash-shim.js ne dessine pas dans un élément caché.)
-dash.draw('k-gagne', (n) => {
-  const k = statut('kpi') === 'ok' ? kpi0(dash.data('kpi').data) : {};
-  n.classList.toggle('pl-vide', !(Number(k.gagne) > 0));
-  if (!(Number(k.gagne) > 0)) return;
-  n.replaceChildren(document.createTextNode('Gagné, pas encore versé : '), el('b', null, euros(k.gagne)),
-    document.createTextNode(Number(k.gagne_porteur) > 0 ? ` (dont ${euros(k.gagne_porteur)} sur tes achats)` : ''));
+// Le versé, en petit sous le revenu gagné.
+dash.draw('k-verse', (n) => {
+  const k = statut('kpi') === 'ok' ? kpi0(dash.data('kpi').data) : null;
+  if (!k) { n.textContent = ''; return; }
+  n.replaceChildren(document.createTextNode(`Dont ${verses(k.verse)}${Number(k.gagne) > 0 ? `, ${euros(k.gagne)} à verser` : ''}`));
 });
 
 dash.draw('k-30j-delta', (n) => {
@@ -565,17 +565,18 @@ dash.draw('matrice', (n) => {
 });
 
 // ---------- Flux de revenus ----------
-// Par projet : l'encaissé en trait plein (remboursements déduits), le gagné non versé hachuré à sa
-// suite, l'objectif mensuel en trait orange. Les projets sans aucune ligne tiennent sur une phrase.
+// Par projet : la barre entière est le revenu gagné ; le versé en trait plein (remboursements
+// déduits), le pas encore versé hachuré à sa suite, l'objectif mensuel en trait orange.
+// Les projets sans aucune ligne tiennent sur une phrase.
 dash.draw('rev-projets', (n) => {
   const s = statut('projets', 'revenu_par_projet');
   if (s !== 'ok') { n.replaceChildren(messageEtat(s)); return; }
   const projets = new Map(dash.data('projets').data.map((p) => [p.id, p]));
   const tous = dash.data('revenu_par_projet').data || [];
   const avec = tous.filter((r) => r.revenu_cumule !== 0 || r.gagne > 0 || Number(r.objectif_mensuel) > 0)
-    .sort((a, b) => (b.revenu_cumule - a.revenu_cumule) || (b.gagne - a.gagne) || ((projets.get(b.id)?.potentiel || 0) - (projets.get(a.id)?.potentiel || 0)));
+    .sort((a, b) => (b.revenu_cumule - a.revenu_cumule) || (b.verse - a.verse) || ((projets.get(b.id)?.potentiel || 0) - (projets.get(a.id)?.potentiel || 0)));
   const sans = tous.filter((r) => !avec.includes(r));
-  const max = Math.max(1, ...avec.map((r) => Math.max(0, r.revenu_cumule) + Math.max(0, r.gagne)), ...avec.map((r) => Number(r.objectif_mensuel) || 0));
+  const max = Math.max(1, ...avec.map((r) => Math.max(0, r.verse) + Math.max(0, r.gagne)), ...avec.map((r) => Number(r.objectif_mensuel) || 0));
   const parts = [];
   const tip = infobulle(n);
   if (avec.length) {
@@ -584,7 +585,7 @@ dash.draw('rev-projets', (n) => {
       const p = projets.get(r.id) || {};
       const ligne = el('div', 'hud-rowbar');
       const piste = el('div', 'hud-track pl-rev-piste');
-      const enc = Math.max(0, r.revenu_cumule);
+      const enc = Math.max(0, r.verse);
       const barre = el('i');
       barre.style.width = (100 * enc / max) + '%';
       piste.appendChild(barre);
@@ -602,14 +603,14 @@ dash.draw('rev-projets', (n) => {
       }
       const val = el('span', 'hud-num pl-rev-val');
       val.append(marquer(el('b', null, euros(r.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ouId(r.id)));
-      if (r.gagne > 0) val.append(el('small', null, '+ ' + euros(r.gagne) + ' gagnés'));
+      val.append(el('small', 'pl-verse', 'dont ' + verses(r.verse)));
       const nom = el('span', 'pl-rev-nom');
       const pastille = el('i', 'pa-pastille'); pastille.style.background = couleurProjet(r.id);
       nom.append(pastille, document.createTextNode(p.nom_court || r.projet));
       ligne.append(nom, piste, val);
       ligne.addEventListener('pointermove', (event) => tip.montrer(event, r.projet, [
         ...lignesRevenu(r),
-        `Encaissé sur 30 jours : ${euros(r.revenu_30j)}`,
+        `Gagné sur 30 jours : ${euros(r.revenu_30j)}`,
         `Objectif mensuel : ${Number(r.objectif_mensuel) > 0 ? euros(r.objectif_mensuel) : 'non fixé'}`,
         r.premier_euro ? 'Premier euro : oui' : 'Premier euro : pas encore',
       ]));
@@ -619,7 +620,7 @@ dash.draw('rev-projets', (n) => {
     parts.push(box);
     const leg = el('div', 'hud-legend pl-rev-legende');
     const cle = (cls, t) => { const sp = el('span'); sp.append(el('i', cls), document.createTextNode(t)); return sp; };
-    leg.append(cle('pl-cle-enc', 'Encaissé'));
+    if (avec.some((r) => r.verse > 0)) leg.append(cle('pl-cle-enc', 'Gagné et versé'));
     if (avec.some((r) => r.gagne > 0)) leg.append(cle('pl-cle-gagne', 'Gagné, pas encore versé'));
     if (avec.some((r) => Number(r.objectif_mensuel) > 0)) leg.append(cle('pl-cle-obj', 'Objectif mensuel'));
     parts.push(leg);
@@ -632,14 +633,14 @@ dash.draw('rev-projets', (n) => {
   n.replaceChildren(...parts);
 });
 
-// Par mois : l'encaissé en barre pleine, le gagné non versé hachuré au-dessus.
+// Par mois : la barre entière est le revenu gagné ; le versé en plein, le pas encore versé hachuré au-dessus.
 dash.draw('rev-mois', (n) => {
   const s = statut('revenu_mensuel');
   if (s !== 'ok') { n.replaceChildren(messageEtat(s)); return; }
-  const mois = (dash.data('revenu_mensuel').data || []).filter((d) => d.montant !== 0 || d.gagne !== 0);
+  const mois = (dash.data('revenu_mensuel').data || []).filter((d) => d.montant !== 0 || d.verse !== 0 || d.gagne !== 0);
   if (!mois.length) {
     const vide = el('div', 'hud-flat');
-    vide.append(el('i'), el('span', null, 'En attente du premier encaissement'));
+    vide.append(el('i'), el('span', null, 'En attente du premier euro gagné'));
     n.replaceChildren(vide);
     return;
   }
@@ -647,10 +648,10 @@ dash.draw('rev-mois', (n) => {
   const W = Math.max(280, n.clientWidth || 600), H = 230;
   const m = { top: 12, right: 12, bottom: 28, left: 62 };
   const x = d3.scaleBand(mois.map((d) => d.mois), [m.left, W - m.right]).padding(0.3);
-  const haut = (d) => Math.max(0, d.montant) + Math.max(0, d.gagne);
-  const y = d3.scaleLinear([Math.min(0, d3.min(mois, (d) => d.montant)), d3.max(mois, haut) || 1], [H - m.bottom, m.top]).nice();
+  const haut = (d) => Math.max(0, d.verse) + Math.max(0, d.gagne);
+  const y = d3.scaleLinear([Math.min(0, d3.min(mois, (d) => d.verse)), d3.max(mois, haut) || 1], [H - m.bottom, m.top]).nice();
   const svg = d3.select(n).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
-    .attr('role', 'img').attr('aria-label', 'Revenus par mois, en euros : ' + mois.map((d) => `${fmtMois(parseJour(d.mois + '-01'))}, ${euros(d.montant)} encaissés${d.gagne > 0 ? ' et ' + euros(d.gagne) + ' gagnés pas encore versés' : ''}`).join(' ; '));
+    .attr('role', 'img').attr('aria-label', 'Revenus par mois, en euros : ' + mois.map((d) => `${fmtMois(parseJour(d.mois + '-01'))}, ${euros(d.montant)} gagnés dont ${verses(d.verse)}`).join(' ; '));
   const glow = lueur(svg, 'hud-glow-mois', 3);
   const defs = svg.select('defs');
   const grad = defs.append('linearGradient').attr('id', 'hud-bar-grad').attr('x1', 0).attr('x2', 0).attr('y1', 1).attr('y2', 0);
@@ -669,7 +670,7 @@ dash.draw('rev-mois', (n) => {
   const bw = Math.min(x.bandwidth(), 64), bx = (d) => x(d.mois) + (x.bandwidth() - bw) / 2;
   const tip = infobulle(n);
   const anim = mouvement() && premiereFois('rev-mois');
-  const montrer = (event, d) => tip.montrer(event, fmtMois(parseJour(d.mois + '-01')), [`Encaissé : ${euros(d.montant)}`, ...(d.gagne > 0 ? [`Gagné, pas encore versé : ${euros(d.gagne)}`] : [])]);
+  const montrer = (event, d) => tip.montrer(event, fmtMois(parseJour(d.mois + '-01')), [`Gagné : ${euros(d.montant)}`, `Dont ${verses(d.verse)}${d.gagne > 0 ? `, ${euros(d.gagne)} à verser` : ''}`]);
   const g = svg.append('g');
   const bars = g.selectAll('rect.pl-enc').data(mois).join('rect').attr('class', 'pl-enc')
     .attr('x', bx).attr('width', bw).attr('rx', 3)
@@ -678,14 +679,15 @@ dash.draw('rev-mois', (n) => {
   const gagnes = g.selectAll('rect.pl-gag').data(mois.filter((d) => d.gagne > 0)).join('rect').attr('class', 'pl-gag')
     .attr('x', bx).attr('width', bw).attr('rx', 3)
     .style('fill', 'url(#pl-hachures)').style('stroke', C.violet).style('stroke-width', 1)
-    .attr('y', (d) => y(Math.max(0, d.montant) + d.gagne)).attr('height', (d) => Math.abs(y(Math.max(0, d.montant)) - y(Math.max(0, d.montant) + d.gagne)));
+    .each(function (d) { marquer(this, 'revenu_mensuel', 'montant', 'mois=' + encodeURIComponent(d.mois)); })
+    .attr('y', (d) => y(Math.max(0, d.verse) + d.gagne)).attr('height', (d) => Math.abs(y(Math.max(0, d.verse)) - y(Math.max(0, d.verse) + d.gagne)));
   [bars, gagnes].forEach((b) => b.on('pointerenter pointermove', montrer).on('pointerleave', () => tip.cacher()));
   if (anim) {
     bars.attr('y', y(0)).attr('height', 0).transition().duration(900).delay((d, i) => i * 80).ease(d3.easeCubicOut)
-      .attr('y', (d) => y(Math.max(0, d.montant))).attr('height', (d) => Math.abs(y(0) - y(d.montant)));
+      .attr('y', (d) => y(Math.max(0, d.verse))).attr('height', (d) => Math.abs(y(0) - y(d.verse)));
     gagnes.style('opacity', 0).transition().delay(700).duration(500).style('opacity', 1);
   } else {
-    bars.attr('y', (d) => y(Math.max(0, d.montant))).attr('height', (d) => Math.abs(y(0) - y(d.montant)));
+    bars.attr('y', (d) => y(Math.max(0, d.verse))).attr('height', (d) => Math.abs(y(0) - y(d.verse)));
   }
 });
 
@@ -708,7 +710,7 @@ dash.draw('cartes', (n) => {
   const cle = {
     potentiel: (p) => [Number(p.potentiel) || 0, Number(p.avancement) || 0],
     avancement: (p) => [Number(p.avancement) || 0, Number(p.potentiel) || 0],
-    revenu: (p) => [(Number(revenus.get(p.id)?.revenu_cumule) || 0) * 1e6 + (Number(revenus.get(p.id)?.gagne) || 0), Number(p.avancement) || 0],
+    revenu: (p) => [Number(revenus.get(p.id)?.revenu_cumule) || 0, Number(p.avancement) || 0],
     activite: (p) => [String(p.derniere_activite || ''), Number(p.potentiel) || 0],
   }[PP.tri] || ((p) => [0, 0]);
   projets = [...projets].sort((a, b) => {
@@ -771,8 +773,8 @@ dash.draw('cartes', (n) => {
     ligne('Décision', marquer(el('span', null, p.decision || '—'), 'projets', 'decision', ou));
     const rv = revenus.get(p.id) || {};
     const revenu = el('span');
-    revenu.append(marquer(el('span', 'hud-num', euros(rv.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ou), document.createTextNode(' encaissé'));
-    if (rv.gagne > 0) revenu.append(el('span', 'pl-carte-gagne', ` · ${euros(rv.gagne)} gagnés, pas encore versés${rv.gagne_porteur > 0 ? ` (dont ${euros(rv.gagne_porteur)} sur tes achats)` : ''}`));
+    revenu.append(marquer(el('span', 'hud-num', euros(rv.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ou));
+    if (Number(rv.revenu_cumule)) revenu.append(document.createTextNode(Math.abs(rv.revenu_cumule) >= 2 ? ' gagnés' : ' gagné'), el('small', 'pl-verse', ` · dont ${verses(rv.verse)}`));
     ligne('Revenu', revenu);
     const pot = el('span');
     pot.append(pips(p.potentiel), marquer(el('span', null, p.potentiel), 'projets', 'potentiel', ou), document.createTextNode('/5'));

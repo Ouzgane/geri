@@ -56,11 +56,17 @@
   const montant = (r) => { const n = parseFloat(String(r && r.montant != null ? r.montant : '').replace(/[\s  ]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
   const court = (v, n) => { const s = String(v).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const parDate = (a, b) => String(a.date || '').localeCompare(String(b.date || ''));
-  // Revenus : l'encaissé et le gagné non versé (État de la base Revenus), calculés comme sur le tableau.
+  // Revenus, calculés comme sur le tableau : le gagné (versé ou pas encore) en avant, le versé à part,
+  // les lignes des propres achats de l'utilisateur écartées (règle du porteur, 07/12/2026).
   const PCR = () => window.PILOTAGE_CALCULS || null;
-  const revenusDe = (revenus) => (PCR() ? PCR().syntheseRevenus(revenus) : { encaisse: revenus.reduce((t, r) => t + montant(r), 0), encaisse_30j: 0, gagne: 0, gagne_porteur: 0, par_projet: {}, projets_premier_euro: [] });
+  const revenusDe = (revenus) => {
+    if (PCR()) return PCR().syntheseRevenus(revenus);
+    const t = revenus.reduce((s, r) => s + montant(r), 0);
+    return { gagne_total: t, gagne_total_30j: 0, encaisse: t, encaisse_30j: 0, gagne: 0, par_projet: {}, projets_premier_euro: [] };
+  };
+  const ecartee = (r) => !!(PCR() && PCR().achatDuPorteur && PCR().achatDuPorteur(r));
   const montantDe = (r) => (PCR() ? PCR().montantRevenu(r) : montant(r));
-  const etatDe = (r) => ({ gagne: 'gagné, pas encore versé', rembourse: 'remboursé', encaisse: 'encaissé' })[PCR() ? PCR().etatRevenu(r) : 'encaisse'];
+  const etatDe = (r) => ({ gagne: 'gagné, pas encore versé', rembourse: 'remboursé', encaisse: 'versé' })[PCR() ? PCR().etatRevenu(r) : 'encaisse'];
 
   const audienceDe = (p) => (window.PILOTAGE_CALCULS && window.PILOTAGE_CALCULS.audience
     ? window.PILOTAGE_CALCULS.audience({ audience: p.audience, mesures: p.mesures || [], projets: p.projets || [], sites: (p.connexions || {}).plausible_sites })
@@ -70,7 +76,7 @@
     const projets = p.projets || [], rapports = (p.rapports || []).slice().sort(parDate);
     const syntheses = (p.syntheses || []).slice().sort(parDate), revenus = (p.revenus || []).slice().sort(parDate);
     const s = syntheses[syntheses.length - 1];
-    // Encaissé et gagné non versé, jamais additionnés (07/12/2026) : calcul partagé avec le tableau.
+    // Le gagné en avant, le versé à part (règle du porteur, 07/12/2026) : calcul partagé avec le tableau.
     const R = revenusDe(revenus);
     const parProjet = R.par_projet;
     const L = [];
@@ -80,10 +86,12 @@
       if (s.arbitrages) L.push('Arbitrages proposés :', ...String(s.arbitrages).split('\n').filter(Boolean).map((l) => '- ' + court(l, 500)));
       if (s.alertes) L.push('Alertes :', ...String(s.alertes).split('\n').filter(Boolean).map((l) => '- ' + court(l, 400)));
     }
-    L.push('', 'REVENUS', `Encaissé (le seul revenu) : ${eur(R.encaisse)} au total, ${eur(R.encaisse_30j)} sur les 30 derniers jours.`
-      + (R.gagne > 0 ? ` Gagné mais pas encore versé (ce n’est pas un encaissement) : ${eur(R.gagne)}${R.gagne_porteur > 0 ? `, dont ${eur(R.gagne_porteur)} sur les propres achats de l’utilisateur (non rémunérés, retirables)` : ''}.` : '')
-      + ` Projets au premier euro (une ligne encaissée, ou gagnée hors achats de l’utilisateur) : ${R.projets_premier_euro.length ? R.projets_premier_euro.map((id) => (projets.find((x) => x.id === id) || {}).nom_court || (projets.find((x) => x.id === id) || {}).projet || id).join(', ') : 'aucun'}.`);
-    revenus.slice(-10).reverse().forEach((r) => L.push(`- ${r.date} · ${r.projet || r.projet_id} · ${eur(montantDe(r))} · ${etatDe(r)}${r.type ? ' · ' + r.type : ''}${r.note ? ' · ' + court(r.note, 120) : ''}`));
+    L.push('', 'REVENUS (le revenu gagné est le chiffre à mettre en avant ; le versé se cite en second)',
+      `Revenu gagné, versé ou pas encore : ${eur(R.gagne_total)} au total, ${eur(R.gagne_total_30j)} sur les 30 derniers jours.`
+      + ` Dont versé : ${eur(R.encaisse)} (${eur(R.encaisse_30j)} sur 30 jours)${R.gagne > 0 ? ` ; pas encore versé : ${eur(R.gagne)}` : ''}.`
+      + ' Les lignes des propres achats de l’utilisateur (un test) sont écartées de tous les montants.'
+      + ` Projets au premier euro (une ligne gagnée, versée ou pas encore, hors achats de l’utilisateur) : ${R.projets_premier_euro.length ? R.projets_premier_euro.map((id) => (projets.find((x) => x.id === id) || {}).nom_court || (projets.find((x) => x.id === id) || {}).projet || id).join(', ') : 'aucun'}.`);
+    revenus.filter((r) => !ecartee(r)).slice(-10).reverse().forEach((r) => L.push(`- ${r.date} · ${r.projet || r.projet_id} · ${eur(montantDe(r))} · ${etatDe(r)}${r.type ? ' · ' + r.type : ''}${r.note ? ' · ' + court(r.note, 120) : ''}`));
     // Audience des sites : le deuxième indicateur après le revenu (17/11/2026).
     const au = audienceDe(p);
     if (au && au.source) {
@@ -105,8 +113,8 @@
         ['Pôle', x.pole], ['Recommandation du rapport', x.recommandation], ['Décision de l’utilisateur', x.decision], ['Statut', x.statut],
         ['Étape', x.etape], ['Avancement', x.avancement != null ? x.avancement + ' %' : null], ['Dynamique', x.dynamique],
         ['Potentiel à 12 mois', x.potentiel != null ? x.potentiel + '/5' : null], ['Effort restant', x.effort != null ? x.effort + '/5' : null],
-        ['Objectif mensuel', x.objectif_mensuel != null ? eur(x.objectif_mensuel) : 'non fixé'], ['Revenu encaissé', eur((parProjet[x.id] || {}).encaisse || 0)],
-        ['Gagné, pas encore versé', (parProjet[x.id] || {}).gagne > 0 ? eur(parProjet[x.id].gagne) : null],
+        ['Objectif mensuel', x.objectif_mensuel != null ? eur(x.objectif_mensuel) : 'non fixé'],
+        ['Revenu gagné', `${eur((parProjet[x.id] || {}).gagne_total || 0)} (dont ${eur((parProjet[x.id] || {}).encaisse || 0)} versé)`],
         ['Résumé', x.resume], ['Modèle de revenu', x.modele_revenu], ['Prochaine étape', x.prochaine_etape], ['Échéance', x.echeance],
         ['Blocages', x.blocages], ['Dernière activité', x.derniere_activite], ['Automatisations actives', x.automatisations], ['Site', x.lien_libelle],
       ].forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') L.push(`  ${k} : ${court(v, 480)}`); });
@@ -731,7 +739,7 @@
     const p = donnees || {};
     const projets = p.projets || [];
     const R = revenusDe(p.revenus || []);
-    const total = R.encaisse;
+    const total = R.gagne_total;
     const syn = (p.syntheses || []).slice().sort(parDate).pop();
     let date = '';
     if (syn && /^\d{4}-\d{2}-\d{2}$/.test(syn.date)) { const [, mo, j] = syn.date.split('-'); date = ` du ${+j} ${MOIS[+mo - 1]}`; }
@@ -746,7 +754,7 @@
     const au = audienceDe(p);
     const lances = au && au.total && au.total.lancement_domine ? ` La hausse vient d’abord du lancement de ${au.total.nouveaux.join(' et ')}.` : '';
     const audience = au && au.source && au.analyse.length ? ' Côté audience : ' + au.analyse[0].replace(/\s*\([^)]*\)/g, '') + lances : '';
-    const texte = `${h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour'}. J’ai lu le rapport${date} : ${projets.length} projets suivis, ${total > 0 ? eur(total) + ' encaissés' : 'aucun revenu encaissé pour l’instant'}${R.gagne > 0 ? `, ${eur(R.gagne)} gagnés mais pas encore versés` : ''}.`
+    const texte = `${h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour'}. J’ai lu le rapport${date} : ${projets.length} projets suivis, ${total > 0 ? `${eur(total)} gagnés, dont ${eur(R.encaisse)} versé${R.encaisse >= 2 ? 's' : ''}` : 'aucun revenu gagné pour l’instant'}.`
       + audience
       + (accel.length ? ` Le rapport propose d’accélérer ${liste(accel)}.` : '')
       + (aDecider.length ? ` ${liste(aDecider)} ${aDecider.length > 1 ? 'attendent' : 'attend'} ta décision.` : '')
@@ -945,7 +953,7 @@
     const syntheses = donnees.syntheses = Array.isArray(donnees.syntheses) ? donnees.syntheses : [];
     const lignes = donnees.rapports = Array.isArray(donnees.rapports) ? donnees.rapports : [];
     const revenus = Array.isArray(donnees.revenus) ? donnees.revenus : [];
-    const cumul = (id) => (revenusDe(revenus).par_projet[id] || {}).encaisse || 0;
+    const cumul = (id) => (revenusDe(revenus).par_projet[id] || {}).gagne_total || 0;
     const parNom = new Map(fiches.map((f) => [normNom(f.nom), f]));
     const plusRecent = rapports.reduce((a, b) => (b.date > a.date ? b : a));
     let change = false;

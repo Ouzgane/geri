@@ -169,51 +169,61 @@
   }
   const montantRevenu = (r) => { const n = nombre(r && r.montant); return etatRevenu(r) === 'rembourse' ? -Math.abs(n) : n; };
   // Tes propres achats (règle du porteur, 07/12/2026) : la ligne le dit dans son libellé ou sa note
-  // (« achats du porteur »). Amazon ne les rémunère pas : ils ne donnent pas le premier euro.
+  // (« achats du porteur »). C'était un test : ces lignes sont écartées de tous les montants et ne
+  // donnent pas le premier euro (Amazon ne rémunère pas les achats par ses propres liens).
   const ACHAT_PORTEUR = /achats?\s+du\s+porteur|propres\s+achats/i;
   const achatDuPorteur = (r) => !!r && (r.porteur === true || ACHAT_PORTEUR.test([r.libelle, r.note].filter(Boolean).join(' ')));
   const centimes = (x) => Math.round(x * 100) / 100;
 
-  // Encaissé (Encaissé et Remboursé) et gagné non versé, au total, par projet et par mois.
-  // Premier euro (règle du porteur, 07/12/2026) : une ligne « Encaissé » positive, ou une ligne
-  // « Gagné (non versé) » positive qui ne vient pas de tes propres achats.
+  // Revenus au total, par projet et par mois (règle du porteur, 07/12/2026) :
+  // - gagne_total, le chiffre mis en avant : tout ce qui est gagné, versé ou pas encore ;
+  // - encaisse, le versé (Encaissé, Remboursé en négatif), montré en petit ;
+  // - gagne, la part gagnée pas encore versée (État « Gagné (non versé) »).
+  // Une commission passe de « Gagné (non versé) » à « Encaissé » à son versement : la même ligne,
+  // jamais deux, donc l'addition ne compte rien deux fois.
+  // Premier euro : une ligne « Encaissé » positive, ou une ligne « Gagné (non versé) » positive.
+  // Les lignes de tes propres achats sont écartées partout.
   function syntheseRevenus(revenus, { jour = aujourdhui() } = {}) {
     const d30 = ajouterJours(jour, -30), d60 = ajouterJours(jour, -60);
-    const vide = () => ({ encaisse: 0, encaisse_30j: 0, encaisse_30j_prec: 0, gagne: 0, gagne_30j: 0, gagne_porteur: 0, lignes: 0, premier_euro: false });
+    const vide = () => ({ encaisse: 0, encaisse_30j: 0, encaisse_30j_prec: 0, gagne: 0, gagne_30j: 0, gagne_30j_prec: 0, lignes: 0, premier_euro: false });
     const total = vide(), parProjet = {}, parMois = new Map();
+    let ecartees = 0;
     for (const r of revenus || []) {
       if (!r) continue;
-      const etat = etatRevenu(r), m = montantRevenu(r), d = String(r.date || ''), porteur = achatDuPorteur(r);
+      if (achatDuPorteur(r)) { ecartees++; continue; }
+      const etat = etatRevenu(r), m = montantRevenu(r), d = String(r.date || '');
+      const cle = etat === 'gagne' ? 'gagne' : 'encaisse';
       const cibles = [total];
       if (r.projet_id) cibles.push(parProjet[r.projet_id] || (parProjet[r.projet_id] = vide()));
       for (const c of cibles) {
         c.lignes++;
-        if (etat === 'gagne') {
-          c.gagne += m;
-          if (d >= d30) c.gagne_30j += m;
-          if (porteur) c.gagne_porteur += m;
-          if (m > 0 && !porteur) c.premier_euro = true;
-        } else {
-          c.encaisse += m;
-          if (d >= d30) c.encaisse_30j += m; else if (d >= d60) c.encaisse_30j_prec += m;
-          if (etat === 'encaisse' && m > 0) c.premier_euro = true;
-        }
+        c[cle] += m;
+        if (d >= d30) c[cle + '_30j'] += m; else if (d >= d60) c[cle + '_30j_prec'] += m;
+        if (etat !== 'rembourse' && m > 0) c.premier_euro = true;
       }
       if (/^\d{4}-\d{2}/.test(d)) {
         const k = d.slice(0, 7);
         const x = parMois.get(k) || { mois: k, encaisse: 0, gagne: 0 };
-        x[etat === 'gagne' ? 'gagne' : 'encaisse'] += m;
+        x[cle] += m;
         parMois.set(k, x);
       }
     }
-    const arrondir = (c) => { for (const k of Object.keys(c)) if (typeof c[k] === 'number') c[k] = centimes(c[k]); return c; };
-    arrondir(total);
-    Object.values(parProjet).forEach(arrondir);
+    const finir = (c) => {
+      c.gagne_total = c.encaisse + c.gagne;
+      c.gagne_total_30j = c.encaisse_30j + c.gagne_30j;
+      c.gagne_total_30j_prec = c.encaisse_30j_prec + c.gagne_30j_prec;
+      for (const k of Object.keys(c)) if (typeof c[k] === 'number') c[k] = centimes(c[k]);
+      return c;
+    };
+    finir(total);
+    Object.values(parProjet).forEach(finir);
     return {
       ...total,
+      lignes_ecartees: ecartees,
       par_projet: parProjet,
       projets_premier_euro: Object.keys(parProjet).filter((id) => parProjet[id].premier_euro),
-      mois: [...parMois.values()].map(arrondir).sort((a, b) => a.mois.localeCompare(b.mois)),
+      mois: [...parMois.values()].map((x) => { x.total = x.encaisse + x.gagne; for (const k of ['encaisse', 'gagne', 'total']) x[k] = centimes(x[k]); return x; })
+        .sort((a, b) => a.mois.localeCompare(b.mois)),
     };
   }
 

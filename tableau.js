@@ -520,7 +520,7 @@ dash.draw('tableau-etat', () => {
   }
   if (statut('kpi') === 'ok') {
     const k = kpi0(dash.data('kpi').data);
-    resume('revenus', `${euros(k.total)} encaissés${Number(k.gagne) > 0 ? ` · ${euros(k.gagne)} gagnés, pas encore versés` : ''}`);
+    resume('revenus', `${euros(k.total)} gagnés · dont ${euros(k.verse)} ${Math.abs(Number(k.verse) || 0) >= 2 ? 'versés' : 'versé'}`);
   }
   if (statut('audience_stats') === 'ok') {
     const a = kpi0(dash.data('audience_stats').data);
