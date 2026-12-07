@@ -208,13 +208,14 @@ function plier(n) {
         const o = !TB.deplies.has(cle);
         if (o) TB.deplies.add(cle); else TB.deplies.delete(cle);
         li.classList.toggle('pl-deplie', o);
-        b.textContent = o ? 'moins' : 'plus';
+        b.textContent = o ? 'Réduire' : 'Lire la suite';
         b.setAttribute('aria-expanded', String(o));
       });
       const dernier = textes[textes.length - 1];
       (dernier.closest('button') || dernier).after(b);
     }
-    b.textContent = ouvert ? 'moins' : 'plus';
+    // Les mêmes mots que pour la synthèse du briefing (revue d'interface, 07/12/2026).
+    b.textContent = ouvert ? 'Réduire' : 'Lire la suite';
     b.setAttribute('aria-expanded', String(ouvert));
   });
 }
