@@ -239,3 +239,115 @@ test('fil : du retard à plus tard, puis les actions sans date', () => {
   // Les références sont celles de « Ta liste ».
   assert.ok(f.groupes[0].items.every((a) => /^A\d+$/.test(a.ref)));
 });
+
+// ── Page Tableau plus lisible et correctifs de chiffres (07/12/2026) ──────────
+// Les lignes ci-dessous reprennent la forme du rapport du 07/12 et de la base Revenus ce jour-là.
+const projets0712 = [
+  { id: 'growth-hiring', projet: 'Growth Hiring (reprise)' },
+  { id: 'enage-cars', projet: 'Enage Cars' },
+  { id: 'videos-ia', projet: 'Scene Comet' },
+  { id: 'sauvermonepargne', projet: 'sauvermonepargne.fr' },
+  { id: 'kitvital', projet: 'KitVital' },
+  { id: 'copilote', projet: 'Copilote d’investissement' },
+  { id: 'tablee', projet: 'Tablée' },
+  { id: 'trader5', projet: 'Trader 5.0' },
+  { id: 'super-app', projet: 'Irsal' },
+];
+
+test('revenus : encaissé et gagné non versé, premier euro hors achats du porteur', () => {
+  const notion = [
+    { date: '2026-11-09', projet_id: 'kitvital', montant: 4.42, etat: 'Gagné (non versé)', ref: 'amazon-partenaires:2026-11-08-09',
+      libelle: 'Commissions Amazon Partenaires : 7 articles (achats du porteur) expédiés les 08 et 09/11 (gagnées, non versées, retirables)' },
+    { date: '2026-11-15', projet_id: 'kitvital', montant: 0, etat: 'Encaissé', ref: 'payhip:6B7rykbwzr', libelle: 'Vente Payhip : Le livret des urgences KitVital (PDF)' },
+    { date: '2026-12-06', projet_id: 'kitvital', montant: 11.42, etat: 'Gagné (non versé)', ref: 'amazon-partenaires:2026-12-06',
+      libelle: 'Commission Amazon Partenaires : 1 article à 228,32 € commandé le 05/12, expédié le 06/12 (gagnée, non versée)',
+      note: 'À confirmer par le porteur : achat d’un client, ni le sien ni celui d’un proche.' },
+  ];
+  const r = P.fusionnerRevenus([], notion, projets0712);
+  assert.deepEqual(r.map((x) => [x.etat, x.porteur]), [['Gagné (non versé)', true], ['Encaissé', false], ['Gagné (non versé)', false]]);
+  const s = P.syntheseRevenus(r, { jour: '2026-12-07' });
+  // Avant le 07/12, le site affichait 15,84 € « encaissés » pour KitVital.
+  assert.equal(s.encaisse, 0);
+  assert.equal(s.gagne, 15.84);
+  assert.equal(s.gagne_porteur, 4.42);
+  assert.equal(s.gagne_30j, 15.84, 'les deux lignes ont moins de 30 jours au 07/12');
+  assert.deepEqual(s.projets_premier_euro, ['kitvital'], 'la commission d’un client donne le premier euro');
+  assert.deepEqual(s.mois, [{ mois: '2026-11', encaisse: 0, gagne: 4.42 }, { mois: '2026-12', encaisse: 0, gagne: 11.42 }]);
+  // Les seuls achats du porteur ne donnent pas le premier euro.
+  assert.deepEqual(P.syntheseRevenus([r[0]], { jour: '2026-12-07' }).projets_premier_euro, []);
+  // Remboursé compte en négatif, même saisi en positif ; une ligne sans État est encaissée.
+  const v = P.syntheseRevenus([
+    { date: '2026-12-01', projet_id: 'kitvital', montant: '9,90' },
+    { date: '2026-12-02', projet_id: 'kitvital', montant: 9.9, etat: 'Remboursé' },
+    { date: '2026-10-20', projet_id: 'kitvital', montant: 5, etat: 'Encaissé' },
+  ], { jour: '2026-12-07' });
+  assert.deepEqual([v.encaisse, v.encaisse_30j, v.encaisse_30j_prec, v.par_projet.kitvital.premier_euro], [5, 0, 5, true]);
+  // L'État de la base Notion l'emporte sur une ligne déjà présente dans le journal.
+  const j = P.fusionnerRevenus([{ date: '2026-12-06', projet_id: 'kitvital', montant: '11,42', note: 'commission' }], [notion[2]], projets0712);
+  assert.equal(j.length, 1);
+  assert.equal(P.etatRevenu(j[0]), 'gagne');
+});
+
+test('alertes nouvelles : par en-tête, compteur de jours respecté', () => {
+  const hier = 'Échéances, KitVital : mesure finale du test Meta le 09/12 à 10 h ; lot Instagram à valider (23e jour)\n'
+    + 'Vidéos IA, échéances : aujourd’hui 06/12, la chaîne YouTube (3e jour)\nTa liste : 55 actions t’attendent';
+  const auj = 'Échéances, KitVital : mesure finale le 09/12 ; lot Instagram fait, mais encore « à valider » (24e jour)\n'
+    + 'Échéances, Scene Comet : aujourd’hui, premiers envois aux 50 prospects (4e jour)\n'
+    + 'Site de pilotage : le total des revenus additionne les lignes « Gagné (non versé) »\nTa liste : 49 actions t’attendent';
+  assert.deepEqual([...P.alertesNouvelles(auj, hier)], ['Site de pilotage : le total des revenus additionne les lignes « Gagné (non versé) »']);
+  assert.equal(P.enteteAlerte('Échéances, KitVital (3e jour) : x'), 'echeances kitvital');
+  assert.equal(P.jourAlerte('GitHub refusé (12e jour)'), 12);
+  assert.equal(P.jourAlerte('Sans compteur'), null);
+});
+
+test('briefing : projet de chaque ligne, anciens noms, Pilotage par défaut, filtres', () => {
+  const R = P.reperesProjets(projets0712, { 'videos-ia': ['raphael-video'] });
+  const de = (t) => P.projetsDeLigne(t, R);
+  assert.deepEqual(de('KitVital, 07/12 : PR n° 46 fusionnée'), ['kitvital']);
+  assert.deepEqual(de('Vidéos IA, 05/12 : 8 des 9 PR fusionnées'), ['videos-ia'], 'ancien nom tiré de l’identifiant');
+  assert.deepEqual(de('Trancher la super-app : ta décision est vide'), ['super-app']);
+  assert.deepEqual(de('Proposition financière de Growth Hiring reportée'), ['growth-hiring']);
+  assert.deepEqual(de('Maintenir sauvermonepargne.fr : 117 visites'), ['sauvermonepargne']);
+  assert.deepEqual(de('Trader 5.0 : pause gardée'), ['trader5']);
+  assert.deepEqual(de('Échéances, Scene Comet : la chaîne YouTube de KitVital à connecter'), ['videos-ia', 'kitvital'], 'deux projets, dans l’ordre du texte');
+  assert.deepEqual(de('Retard de GitHub sur les workflows programmés'), ['pilotage']);
+  assert.deepEqual(de('Site de pilotage : correctifs à faire dans une session GERI'), ['pilotage']);
+  assert.deepEqual(de('raphael-video : renommé'), ['videos-ia'], 'ancien nom donné en réglage');
+  const kv = R.find((x) => x.id === 'kitvital');
+  assert.equal(P.sansNomEnTete('KitVital, 07/12 : PR n° 46 fusionnée', kv), '07/12 : PR n° 46 fusionnée');
+  assert.equal(P.sansNomEnTete('KitVital : la page est en ligne', kv), 'La page est en ligne');
+  assert.equal(P.sansNomEnTete('Échéances, KitVital : x', kv), 'Échéances, KitVital : x');
+
+  const b = P.lignesBriefing(
+    { changements: 'KitVital, 07/12 : a\nScene Comet, 07/12 : b', arbitrages: 'Accélérer KitVital\nTrancher Irsal', alertes: 'Échéances, KitVital : x (24e jour)\nSite de pilotage : y' },
+    { alertes: 'Échéances, KitVital : z (23e jour)' }, R);
+  assert.deepEqual(b.alertes.map((a) => [a.n, a.nouveau, a.jour, a.projets]), [[1, false, 24, ['kitvital']], [2, true, null, ['pilotage']]]);
+  const tout = [...b.changements, ...b.arbitrages, ...b.alertes];
+  assert.deepEqual([...P.compterProjets(tout)], [['kitvital', 3], ['videos-ia', 1], ['super-app', 1], ['pilotage', 1]]);
+  assert.deepEqual(b.arbitrages.filter(P.garderProjet('super-app')).map((x) => x.n), [2], 'le rang du rapport est gardé');
+  assert.deepEqual(P.trierAlertes(b.alertes, { nouvelles: true }).map((a) => a.n), [2]);
+  assert.deepEqual(P.trierAlertes([{ n: 1, jour: 2 }, { n: 2, jour: null }, { n: 3, jour: 24 }], { tri: 'anciennete' }).map((a) => a.n), [3, 1, 2]);
+});
+
+test('ta liste : filtres par projet, qui, retard et recherche ; compteurs des puces', () => {
+  const l = P.liste([
+    { id: '1', titre: 'Faire le dépôt légal BnF du livre imprimé', projet_id: 'kitvital', qui: 'Toi', impact: 'Obligation', statut: 'À faire', echeance: '2026-11-12' },
+    { id: '2', titre: 'Indexation Google, lot 2', projet_id: 'kitvital', qui: 'Toi', impact: 'Revenu', statut: 'À faire', echeance: '2026-12-02', ou: 'Search Console' },
+    { id: '3', titre: 'Codes promo COMETE2', projet_id: 'videos-ia', qui: 'Toi', impact: 'Revenu', statut: 'À faire', echeance: '2026-12-09' },
+    { id: '4', titre: 'Renseigner les comptes dans Payhip', projet_id: 'kitvital', qui: 'Session du projet', impact: 'Revenu', statut: 'À faire' },
+    { id: '5', titre: 'Session GERI : page plus lisible', projet_id: 'pilotage', qui: 'Session du projet', impact: 'Vérification', statut: 'À faire' },
+  ], projets0712, { jour: '2026-12-07' });
+  const ids = (f) => P.filtrerListe(l, f).map((a) => a.id).sort();
+  assert.deepEqual(ids({}), ['1', '2', '3'], 'par défaut : ce qui t’attend');
+  assert.deepEqual(ids({ qui: 'Tout', projet: 'kitvital' }), ['1', '2', '4']);
+  assert.deepEqual(ids({ qui: 'Session du projet' }), ['4', '5']);
+  assert.deepEqual(ids({ retard: true }), ['1', '2']);
+  assert.deepEqual(ids({ qui: 'Tout', recherche: 'depot LEGAL' }), ['1'], 'sans accents ni majuscules');
+  assert.deepEqual(ids({ qui: 'Tout', recherche: 'search console' }), ['2'], 'cherche aussi dans « Où »');
+  assert.deepEqual(ids({ qui: 'Tout', recherche: 'a3' }), [l.find((a) => a.ref === 'A3').id], 'par référence');
+  const f = P.facettesListe(l, { qui: 'Toi', projet: 'kitvital' });
+  assert.deepEqual([...f.projets], [['kitvital', 2], ['videos-ia', 1]]);
+  assert.deepEqual([...f.qui], [['Toi', 2], ['Session du projet', 1]]);
+  assert.equal(f.retard, 2);
+  assert.equal(f.affichees, 2);
+});

@@ -10,6 +10,13 @@ window.PILOTAGE_IA = {
   voix: true,
   // Nombre de projets ouverts en même temps au-delà duquel le tableau le signale (gouvernance).
   plafondProjets: 3,
+  // Anciens noms d'un projet (par identifiant), pour ranger une ligne du briefing sous le bon projet.
+  // Le nom, le nom court et l'identifiant de chaque fiche servent déjà (« videos-ia » trouve « Vidéos IA »).
+  anciensNoms: {
+    'videos-ia': ['raphael-video', 'scene-comet'],
+    'super-app': ['Super-app'],
+    kitvital: ['deswatts', 'Des Watts'],
+  },
   // Voix intégrée (Piper) : fr_FR-siwis-medium (meilleure, ~63 Mo) ou fr_FR-siwis-low (~28 Mo).
   voixPiper: 'fr_FR-siwis-medium',
   voixVitesse: 1,

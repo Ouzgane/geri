@@ -25,7 +25,7 @@ Le site lit Notion en direct, par le relais de Geri (`GET /projets`, jeton requi
 - Base **Mesures** : relevés datés de l'indicateur clé et de l'entonnoir de chaque projet (audience, intention, vente, dossier). Écrite chaque matin par le relais (Plausible) et par le rapport du matin.
 - Base **Actions** : « Ta liste », ce qui attend ta main ou celle d'un tiers, avec l'espace du projet où le mener. « C'est fait » sur le site la coche ici.
 - Base **Décisions** : journal de tes décisions (choix, raison, résultat attendu, date de revue). Geri y écrit chaque décision que tu confirmes.
-- Base **Revenus** : les ventes Payhip y arrivent seules ; le site les ajoute au journal des encaissements du rapport, sans doublon.
+- Base **Revenus** : les ventes Payhip y arrivent seules ; le site les ajoute au journal des encaissements du rapport, sans doublon. Son État sépare l'encaissé (« Encaissé », « Remboursé » en négatif) du gagné pas encore versé (« Gagné (non versé) », par exemple une commission Amazon avant paiement) : deux chiffres, jamais additionnés (voir « Page Tableau plus lisible »).
 - Base **Jalons** : le plan daté de chaque projet (jalons, périodes, phases en cours, ce qui n'est pas encore daté), affiché sur la page « Plan et actions ». Tenue chaque matin par le rapport à partir du plan global des fiches.
 
 Chaque matin, la tâche planifiée « Pilotage des projets : rapport quotidien » met à jour le tableau de bord dans Claude et écrit le rapport du jour dans ces deux bases : il apparaît sur le site sans republier la copie chiffrée. Une tâche planifiée n'a accès qu'aux dépôts GitHub de la conversation où elle a été créée, et ce réglage ne se modifie pas ensuite : la tâche a été recréée le 2 décembre 2026 depuis une session du projet Claude « GERI » qui avait les dépôts des projets (pare-72h, epargne-site, scene-comet, trading5, tablee), qu'elle lit sans y écrire ; geri et kitvital-actualites, publics, sont lus par git clone. Pour lui donner un nouveau dépôt, il faut la recréer de la même façon. Elle ne lit ni Plausible, ni Payhip, ni KDP, ni Partenaires Amazon : ces chiffres viennent des sessions de travail, notés et datés dans le journal des fiches.
@@ -46,7 +46,7 @@ Pour changer de mot de passe : republier avec le nouveau, mettre à jour la tâc
 - **Ta liste** (section 02 et indicateur « Ta liste » autour de Geri) : les actions à faire, triées par qui doit agir, par impact (revenu, décision, obligation, vérification), puis par retard. Chacune a une référence (A1, A2…) que Geri connaît : « j'ai fait A3 » propose une carte à confirmer. À côté : les pull requests ouvertes et les échecs de workflows des 7 derniers jours, lus sur GitHub.
 - **Gouvernance** (section 03) : projets ouverts face au plafond (`plafondProjets` dans `config.js`, 3 par défaut), décisions qui t'attendent, écarts entre recommandation et décision, décisions arrivées à leur date de revue, objectifs et critères d'arrêt fixés, capital en jeu. Un simulateur montre ce que libérerait la mise en pause d'un projet (rien n'est écrit). La fraîcheur de chaque source est affichée.
 - **Traction** (dans chaque fiche) : l'indicateur clé du projet, sa cible, sa courbe et, dès 3 jours de relevés, la date où la cible serait atteinte à ce rythme ; puis l'entonnoir audience → intention → vente.
-- **Briefing** : « Ce qui a changé depuis hier », la revue du dimanche, et les alertes marquées « Nouveau » ou avec leur nombre de jours.
+- **Briefing** : « Ce qui a changé depuis hier », la revue du dimanche, et les alertes marquées « Nouveau » ou avec leur nombre de jours (repliables et filtrables depuis le 07/12, voir plus bas).
 - Les calculs sont dans `pilotage.js`, partagés par le tableau et par Geri ; tests : `node --test outils/pilotage.test.mjs`.
 
 ## Audience des sites (17 novembre 2026)
@@ -57,6 +57,20 @@ Le deuxième indicateur après le revenu : indicateur « Visites des sites · 30
 - Progression : 30 et 7 derniers jours complets comparés aux 30 et 7 jours précédents ; sous 10 visites, la variation n'est pas commentée. Tendance : pente des 4 dernières semaines, en % par semaine. Cible : celle de la fiche quand son indicateur clé porte sur les visites (sauvermonepargne.fr), avec la date d'atteinte à ce rythme.
 - Courbe des visites par jour (moyenne sur 7 jours en trait épais), 30 ou 90 jours, survol jour par jour, données en tableau, sources et pages les plus vues.
 - Geri reçoit la même analyse (partie « AUDIENCE DES SITES ») et la cite à l'accueil après le revenu. Sans lecture directe de Plausible, le site et Geri reprennent le relevé du matin de « Mesures ».
+
+## Page Tableau plus lisible (7 décembre 2026)
+
+Demande du porteur du 07/12 (action « Session GERI (dépôt geri) : page principale plus lisible… » de la base Actions).
+
+- **Replier, déplier** : chaque section (Briefing du jour, Ta liste, Gouvernance, Matrice d'arbitrage, Flux de revenus, Audience des sites, Projets, Trajectoires) se replie d'un clic ou d'Entrée sur son titre (bouton `aria-expanded`, cible de 44 px) ; repliée, elle garde une ligne de résumé (« 21 pour toi · 9 en retard »). Dans le briefing, chaque bloc se replie aussi (ce qui a changé, revue, arbitrages, points d'attention) et la synthèse tient sur deux lignes avec « Lire la suite ».
+- **Sommaire collant** en haut de la page : une ancre par section, la section en cours mise en avant, « Tout replier » (les sections) et « Tout déplier » (sections et blocs) ; sous 390 px, un menu déroulant.
+- **Pastilles** : un bloc ou une section repliés qui ont des lignes jamais vues portent leur nombre (dans le sommaire aussi). Une ligne est vue quand son bloc est déplié ; pour les points d'attention, c'est leur en-tête qui compte, pour ta liste, les actions qui t'attendent.
+- **Filtres par projet** au-dessus du briefing (ce qui a changé, arbitrages, points d'attention) et de ta liste, avec le nombre de lignes de chaque puce ; une puce sans ligne est masquée. Le projet d'une ligne se repère à son nom, son nom court, son identifiant, son nom sans parenthèse ou un ancien nom (`anciensNoms` dans `config.js`) ; une ligne qui cite plusieurs projets est sous chacun, une ligne sans projet sous « Pilotage ». Points d'attention : « Nouvelles seulement » et tri par ancienneté (compteur « Ne jour »). Ta liste : qui agit (Toi, Session du projet, Tiers, Tout), « En retard seulement », recherche dans le texte (sans accents, référence A12 comprise). « Effacer les filtres » remet tout à zéro ; le bouton « N actions pour toi » d'une fiche projet ouvre ta liste filtrée sur ce projet.
+- **Lisibilité** : le projet en étiquette colorée au début de chaque ligne (une couleur par projet, la même dans le briefing, ta liste, les trajectoires et la page « Plan et actions » ; le nom n'est pas répété quand la ligne commence par lui) ; les lignes longues tiennent sur deux lignes, puis « plus ». « Nouveau » compare une alerte à celles de la veille par son en-tête (le texte avant le premier « : »), pas mot à mot ; une alerte dont le compteur « Ne jour » dépasse 1 n'est jamais nouvelle.
+- **Mémoire** : l'état replié, les filtres et les lignes vues restent dans ce navigateur (`localStorage`, clés `pilotage.replis`, `pilotage.filtres`, `pilotage.vus`) ; sans elle, la page s'affiche dépliée et sans filtre.
+- **Revenus, correctif du 07/12** : le site additionnait toutes les lignes de la base Revenus, « Gagné (non versé) » compris (15,84 € affichés pour KitVital au 07/12, dont 4,42 € gagnés sur les achats du porteur). Il montre désormais l'encaissé et, à part, le gagné pas encore versé (hachuré dans la section 05). **Premier euro** (règle du porteur du 07/12) : une ligne « Encaissé » positive, ou une ligne « Gagné (non versé) » qui ne vient pas des achats du porteur ; une ligne de ses propres achats le dit dans son libellé ou sa note (« achats du porteur »). Geri reçoit les mêmes chiffres.
+- **Matrice, correctif du 07/12** : l'axe s'appelle « Avancement vers le revenu régulier » (l'avancement suit le barème du rapport : lancé sans revenu 50 à 70 %, premiers revenus 70 à 90 %, rentable 90 à 100 %).
+- Calculs : `pilotage.js` (`syntheseRevenus`, `reperesProjets`, `projetsDeLigne`, `lignesBriefing`, `alertesNouvelles`, `filtrerListe`, `facettesListe`…, testés dans `outils/pilotage.test.mjs`) ; dessin et mémoire : `tableau.js`.
 
 ## Plan et actions à venir (4 décembre 2026)
 
@@ -156,8 +170,9 @@ Si le mot de passe du site change : `PILOTAGE_MDP='…' node outils/empreinte-ia
 ## Fichiers
 
 - `index.html` : la page, son écran d'accès et le panneau de l'assistant.
-- `app.js` : calculs et dessins, repris du tableau de bord Claude, plus ta liste, la gouvernance et la traction.
-- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion des revenus, plan daté et fil des actions).
+- `app.js` : calculs et dessins, repris du tableau de bord Claude, plus la gouvernance, la traction, les revenus (encaissé et gagné non versé) et une couleur par projet (`couleurProjet`).
+- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion et états des revenus, projet de chaque ligne du briefing et filtres, plan daté et fil des actions).
+- `tableau.js` : la page Tableau plus lisible (sections et blocs repliables, sommaire collant, filtres du briefing et de ta liste, lignes longues, pastilles, mémoire du navigateur).
 - `plan.js` : la page « Plan et actions » (navigation entre les pages, vues macro et micro).
 - `detail.js` : le panneau de détail d'une action ou d'un jalon.
 - `dash-shim.js` : fournit les données déchiffrées à `app.js`.
@@ -166,7 +181,7 @@ Si le mot de passe du site change : `PILOTAGE_MDP='…' node outils/empreinte-ia
 - `assistant.js` : le chat, les relances, les cartes Notion et le résumé des données envoyé au relais.
 - `voix.js`, `voix-worker.js` : la voix Piper (synthèse hors de la page, lecture et niveau sonore).
 - `musique.js` : le lecteur Spotify.
-- `config.js` : adresse du relais, nom de l'assistante, sa prononciation et sa voix.
+- `config.js` : adresse du relais, nom de l'assistante, sa prononciation et sa voix, plafond de projets ouverts, anciens noms des projets.
 - `relais/` : le relais IA (Cloudflare Worker) et ses tests : `src/notion.js` (lectures et écritures Notion), `src/payhip.js` (ventes), `src/releve.js` (Plausible), `src/github.js` (suivi en lecture).
 - `.github/workflows/relais.yml` : déploiement automatique du relais (dans une copie, avec les réglages de `perso/relais.json`, appliqués par `outils/appliquer-perso.mjs`).
 - `.github/workflows/installer.yml`, `outils/installer.mjs`, `outils/notion-bases.mjs` : installation d'une copie sur un autre compte (voir `PARTAGER.md`) ; ne s'exécutent pas sur ce dépôt.

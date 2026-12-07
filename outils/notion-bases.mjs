@@ -132,7 +132,8 @@ export const BASES = [
       'Projet id': texte,
       Source: choix(['Payhip (automatique)', 'green'], ['Saisie', 'gray']),
       'Réf transaction': texte,
-      'État': choix(['Encaissé', 'green'], ['Remboursé', 'red']),
+      // « Gagné (non versé) » : commission gagnée qu'un partenaire n'a pas encore payée (pas un encaissement).
+      'État': choix(['Encaissé', 'green'], ['Remboursé', 'red'], ['Gagné (non versé)', 'yellow']),
       Note: texte,
     }),
   },

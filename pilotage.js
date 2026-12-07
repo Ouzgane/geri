@@ -1,6 +1,7 @@
 // Calculs du pilotage partagés par le tableau (app.js) et par Geri (assistant.js) :
 // ta liste et ses références (A1, A2…), traction et entonnoir, gouvernance, fraîcheur des sources,
-// simulation d'arbitrage et fusion des revenus. Fonctions pures, sans dessin ni réseau.
+// simulation d'arbitrage, fusion et états des revenus, projet de chaque ligne du briefing et filtres
+// de la page. Fonctions pures, sans dessin ni réseau.
 (function (racine) {
   const JOUR = 86400000;
   const aujourdhui = (d = new Date()) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
@@ -152,9 +153,74 @@
     ];
   }
 
+  // ── Revenus : encaissé et gagné non versé (07/12/2026) ─────────────────────
+  // État d'une ligne de la base Revenus : « Encaissé », « Remboursé » (compté en négatif) ou
+  // « Gagné (non versé) » (une commission gagnée qu'un partenaire n'a pas encore payée : pas un
+  // encaissement). Une ligne sans État (journal du tableau de bord, anciennes lignes) est encaissée.
+  const nombre = (v) => {
+    const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[\s  ]/g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : 0;
+  };
+  function etatRevenu(r) {
+    const e = String((r && r.etat) || '').toLowerCase();
+    if (/non vers|^gagn/.test(e)) return 'gagne';
+    if (/rembours/.test(e)) return 'rembourse';
+    return 'encaisse';
+  }
+  const montantRevenu = (r) => { const n = nombre(r && r.montant); return etatRevenu(r) === 'rembourse' ? -Math.abs(n) : n; };
+  // Tes propres achats (règle du porteur, 07/12/2026) : la ligne le dit dans son libellé ou sa note
+  // (« achats du porteur »). Amazon ne les rémunère pas : ils ne donnent pas le premier euro.
+  const ACHAT_PORTEUR = /achats?\s+du\s+porteur|propres\s+achats/i;
+  const achatDuPorteur = (r) => !!r && (r.porteur === true || ACHAT_PORTEUR.test([r.libelle, r.note].filter(Boolean).join(' ')));
+  const centimes = (x) => Math.round(x * 100) / 100;
+
+  // Encaissé (Encaissé et Remboursé) et gagné non versé, au total, par projet et par mois.
+  // Premier euro (règle du porteur, 07/12/2026) : une ligne « Encaissé » positive, ou une ligne
+  // « Gagné (non versé) » positive qui ne vient pas de tes propres achats.
+  function syntheseRevenus(revenus, { jour = aujourdhui() } = {}) {
+    const d30 = ajouterJours(jour, -30), d60 = ajouterJours(jour, -60);
+    const vide = () => ({ encaisse: 0, encaisse_30j: 0, encaisse_30j_prec: 0, gagne: 0, gagne_30j: 0, gagne_porteur: 0, lignes: 0, premier_euro: false });
+    const total = vide(), parProjet = {}, parMois = new Map();
+    for (const r of revenus || []) {
+      if (!r) continue;
+      const etat = etatRevenu(r), m = montantRevenu(r), d = String(r.date || ''), porteur = achatDuPorteur(r);
+      const cibles = [total];
+      if (r.projet_id) cibles.push(parProjet[r.projet_id] || (parProjet[r.projet_id] = vide()));
+      for (const c of cibles) {
+        c.lignes++;
+        if (etat === 'gagne') {
+          c.gagne += m;
+          if (d >= d30) c.gagne_30j += m;
+          if (porteur) c.gagne_porteur += m;
+          if (m > 0 && !porteur) c.premier_euro = true;
+        } else {
+          c.encaisse += m;
+          if (d >= d30) c.encaisse_30j += m; else if (d >= d60) c.encaisse_30j_prec += m;
+          if (etat === 'encaisse' && m > 0) c.premier_euro = true;
+        }
+      }
+      if (/^\d{4}-\d{2}/.test(d)) {
+        const k = d.slice(0, 7);
+        const x = parMois.get(k) || { mois: k, encaisse: 0, gagne: 0 };
+        x[etat === 'gagne' ? 'gagne' : 'encaisse'] += m;
+        parMois.set(k, x);
+      }
+    }
+    const arrondir = (c) => { for (const k of Object.keys(c)) if (typeof c[k] === 'number') c[k] = centimes(c[k]); return c; };
+    arrondir(total);
+    Object.values(parProjet).forEach(arrondir);
+    return {
+      ...total,
+      par_projet: parProjet,
+      projets_premier_euro: Object.keys(parProjet).filter((id) => parProjet[id].premier_euro),
+      mois: [...parMois.values()].map(arrondir).sort((a, b) => a.mois.localeCompare(b.mois)),
+    };
+  }
+
   // ── Revenus : journal du tableau de bord + base Notion « Revenus », sans doublon ──
   // Une ligne Notion est déjà dans le journal si sa référence y figure, ou si une ligne du journal
-  // a la même date, le même projet et le même montant (appariement un pour un).
+  // a la même date, le même projet et le même montant (appariement un pour un). L'État vient de la
+  // base Notion, qui fait foi (07/12/2026), même quand la ligne est déjà dans le journal.
   function fusionnerRevenus(journal, notion, projets) {
     const nom = nomDe(projets);
     const base = (journal || []).map((r) => ({ ...r }));
@@ -164,8 +230,14 @@
       if (!r || !valide(r.date) || typeof r.montant !== 'number') continue;
       let i = r.ref ? base.findIndex((x, k) => libres[k] && String(x.note || '').includes(r.ref)) : -1;
       if (i < 0) i = base.findIndex((x, k) => libres[k] && x.date === r.date && x.projet_id === r.projet_id && Math.abs(Number(String(x.montant).replace(',', '.')) - r.montant) < 0.005);
-      if (i >= 0) { libres[i] = false; continue; }
-      sortie.push({ date: r.date, projet_id: r.projet_id, projet: nom(r.projet_id), montant: r.montant, type: r.type || '', note: [r.libelle, r.ref].filter(Boolean).join(' · '), source: r.source || 'Notion' });
+      if (i >= 0) {
+        libres[i] = false;
+        if (r.etat) base[i].etat = r.etat;
+        if (achatDuPorteur(r)) base[i].porteur = true;
+        continue;
+      }
+      sortie.push({ date: r.date, projet_id: r.projet_id, projet: nom(r.projet_id), montant: r.montant, type: r.type || '', note: [r.libelle, r.ref].filter(Boolean).join(' · '),
+        source: r.source || 'Notion', etat: r.etat || 'Encaissé', porteur: achatDuPorteur(r) });
     }
     return sortie.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }
@@ -341,12 +413,104 @@
     return { source: via, jour, dernier_jour: ajouterJours(jour, -1), sites, total, analyse, lu_le: (a && a.lu_le) || null };
   }
 
-  // Alertes nouvelles depuis le rapport précédent (le compteur « (3e jour) » est ignoré).
-  const normAlerte = (s) => String(s || '').replace(/\(\s*\d+\s*(e|er|ème)?\s*jour\s*\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  // ── Briefing : alertes nouvelles, projet de chaque ligne, filtres (07/12/2026) ──
+  // Texte réduit à ses lettres et chiffres, sans accents ni majuscules : « Vidéos IA » → « videos ia ».
+  const plat = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const COMPTEUR = /\(\s*(\d+)\s*(?:e|er|ème)?\s*jour\s*\)/i;
+  const COMPTEURS = /\(\s*\d+\s*(?:e|er|ème)?\s*jour\s*\)/gi;
+  // Compteur « (3e jour) » d'une alerte : 3 ; null sans compteur.
+  const jourAlerte = (s) => { const m = COMPTEUR.exec(String(s || '')); return m ? Number(m[1]) : null; };
+  // En-tête d'une alerte : le texte avant le premier « : » (« Échéances, KitVital »), compteur ignoré.
+  const enteteAlerte = (s) => {
+    const t = String(s || '').replace(COMPTEURS, ' ');
+    const i = t.indexOf(':');
+    return plat(i > 0 ? t.slice(0, i) : t);
+  };
+  // Alertes nouvelles depuis le rapport précédent : comparées par leur en-tête, pas mot à mot (une
+  // reformulation ne compte pas comme nouvelle). Une alerte qui porte un compteur de 2 jours ou plus
+  // n'est jamais nouvelle, même si son en-tête a changé (« Vidéos IA, échéances » → « Échéances, Scene Comet »).
   function alertesNouvelles(actuelles, precedentes) {
     if (precedentes === null || precedentes === undefined) return new Set();
-    const avant = new Set(String(precedentes).split(/\n+/).map(normAlerte).filter(Boolean));
-    return new Set(String(actuelles || '').split(/\n+/).map((s) => s.trim()).filter((s) => s && !avant.has(normAlerte(s))));
+    const avant = new Set(String(precedentes).split(/\n+/).map(enteteAlerte).filter(Boolean));
+    return new Set(String(actuelles || '').split(/\n+/).map((s) => s.trim())
+      .filter((s) => s && !avant.has(enteteAlerte(s)) && !((jourAlerte(s) || 1) > 1)));
+  }
+
+  // Repères de chaque projet pour le retrouver dans une ligne : son nom, son nom court, son
+  // identifiant, son nom sans parenthèse (« Growth Hiring (reprise) » → « Growth Hiring ») et ses
+  // anciens noms ({ 'videos-ia': ['Vidéos IA'] }). « Pilotage » (l'outil lui-même) a les siens.
+  const MOTIFS_PILOTAGE = ['pilotage', 'geri', 'larmina'];
+  function reperesProjets(projets, anciens = {}) {
+    const r = (projets || []).filter((p) => p && p.id).map((p) => {
+      const noms = [p.projet, p.nom_court, p.id, String(p.projet || '').replace(/\([^)]*\)/g, ' '), ...((anciens && Array.isArray(anciens[p.id])) ? anciens[p.id] : [])];
+      return { id: p.id, nom: p.nom_court || p.projet || p.id, motifs: [...new Set(noms.map(plat).filter((m) => m.length >= 3))] };
+    });
+    if (!r.some((x) => x.id === 'pilotage')) r.push({ id: 'pilotage', nom: 'Pilotage', motifs: MOTIFS_PILOTAGE.slice() });
+    return r;
+  }
+  // Projets cités par une ligne, dans l'ordre où elle les nomme ; une ligne sans projet va sous « pilotage ».
+  function projetsDeLigne(texte, reperes) {
+    const t = ` ${plat(texte)} `;
+    const vus = [];
+    for (const r of reperes || []) {
+      const pos = Math.min(...r.motifs.map((m) => { const i = t.indexOf(` ${m} `); return i < 0 ? Infinity : i; }));
+      if (pos < Infinity) vus.push([pos, r.id]);
+    }
+    return vus.length ? vus.sort((a, b) => a[0] - b[0]).map((x) => x[1]) : ['pilotage'];
+  }
+  // « KitVital : la page… » → « La page… » quand l'étiquette du projet est déjà affichée devant.
+  function sansNomEnTete(texte, repere) {
+    const t = String(texte || '');
+    const m = /^([^:,;]{2,60}?)\s*[:,]\s+(?=\S)/.exec(t);
+    if (!m || !repere || !repere.motifs.includes(plat(m[1]))) return t;
+    const reste = t.slice(m[0].length);
+    return reste.charAt(0).toUpperCase() + reste.slice(1);
+  }
+
+  // Lignes du briefing (une par retour à la ligne), avec leur rang, leurs projets et, pour les
+  // alertes, « nouvelle » et le compteur de jours.
+  function lignesBriefing(synthese, precedente, reperes) {
+    const lignes = (v) => String(v || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    const s = synthese || {};
+    const nouvelles = alertesNouvelles(s.alertes, precedente ? precedente.alertes : null);
+    const fab = (texte, i) => ({ texte, n: i + 1, projets: projetsDeLigne(texte, reperes) });
+    return {
+      changements: lignes(s.changements).map(fab),
+      arbitrages: lignes(s.arbitrages).map(fab),
+      alertes: lignes(s.alertes).map((t, i) => ({ ...fab(t, i), nouveau: nouvelles.has(t), jour: jourAlerte(t) })),
+    };
+  }
+  // Nombre de lignes par projet (une ligne qui cite deux projets compte pour chacun).
+  function compterProjets(lignes) {
+    const c = new Map();
+    for (const l of lignes || []) for (const id of l.projets || []) c.set(id, (c.get(id) || 0) + 1);
+    return c;
+  }
+  const garderProjet = (projet) => (l) => !projet || (l.projets || []).includes(projet);
+  // Points d'attention : nouvelles seulement, ordre du rapport ou ancienneté (compteur « Ne jour »).
+  function trierAlertes(alertes, { nouvelles = false, tri = 'rapport' } = {}) {
+    const a = (alertes || []).filter((x) => !nouvelles || x.nouveau);
+    if (tri === 'anciennete') a.sort((x, y) => (y.jour || 1) - (x.jour || 1) || x.n - y.n);
+    return a;
+  }
+
+  // Ta liste : projet, qui, en retard seulement, recherche dans le texte (tous les mots, sans accents).
+  // « sauf » ignore un des filtres (pour compter les lignes de chaque puce).
+  function filtrerListe(l, { projet = '', qui = 'Toi', retard = false, recherche = '' } = {}, sauf = '') {
+    const mots = plat(recherche).split(' ').filter(Boolean);
+    return (l || []).filter((a) => (sauf === 'projet' || !projet || (a.projet_id || 'pilotage') === projet)
+      && (sauf === 'qui' || !qui || qui === 'Tout' || a.qui === qui)
+      && (sauf === 'retard' || !retard || a.retard > 0)
+      && (!mots.length || ((t) => mots.every((m) => t.includes(m)))(plat([a.ref, a.titre, a.projet_nom, a.ou, a.impact, a.qui, a.source].filter(Boolean).join(' ')))));
+  }
+  function facettesListe(l, filtres = {}) {
+    const compte = (xs, cle) => { const c = new Map(); for (const a of xs) { const k = cle(a); c.set(k, (c.get(k) || 0) + 1); } return c; };
+    return {
+      projets: compte(filtrerListe(l, filtres, 'projet'), (a) => a.projet_id || 'pilotage'),
+      qui: compte(filtrerListe(l, filtres, 'qui'), (a) => a.qui || ''),
+      retard: filtrerListe(l, filtres, 'retard').filter((a) => a.retard > 0).length,
+      affichees: filtrerListe(l, filtres).length,
+    };
   }
 
   // ── Plan et actions à venir (page « Plan et actions » du site) ───────────────
@@ -460,7 +624,9 @@
   }
 
   const api = { aujourdhui, jours, ajouterJours, liste, faites, resumeListe, traction, gouvernance, simuler, sources, fusionnerRevenus, alertesNouvelles, ouvert, enAttente,
-    audience, variation, jourCourt, moisLong, plan, fil, lundi };
+    audience, variation, jourCourt, moisLong, plan, fil, lundi,
+    etatRevenu, montantRevenu, achatDuPorteur, syntheseRevenus,
+    plat, jourAlerte, enteteAlerte, reperesProjets, projetsDeLigne, sansNomEnTete, lignesBriefing, compterProjets, garderProjet, trierAlertes, filtrerListe, facettesListe };
   racine.PILOTAGE_CALCULS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
