@@ -20,6 +20,8 @@ Cette règle passe avant toutes les autres, « zéro dette » comprise.
 - Bases sous « Pilotage des projets » : Projets, Rapports du matin, Mesures, Actions (« Ta liste »), Décisions (journal), Revenus, Jalons (plan daté de chaque projet, ajoutée le 04/12/2026 pour la page « Plan et actions »). Le relais écrit dans Mesures (Plausible), Revenus (webhook Payhip signé), Actions (clic « C'est fait ») et Décisions (décision confirmée).
 - Audience des sites (17 novembre 2026) : deuxième indicateur après le revenu, partout (tableau, Geri, rapport du matin). Toujours sur des jours complets, période comparée à la précédente de même durée, pas de commentaire de variation sous 10 visites.
 - Les connexions (Plausible, GitHub, Payhip) lisent les projets sans jamais y écrire. Régler un compte de projet (webhook Payhip, comptes de réseaux) reste une action du porteur, notée dans la fiche du projet.
+- Revenus (7 décembre 2026) : le site, Geri et tout calcul montrent l'encaissé (État « Encaissé », « Remboursé » en négatif) et, à part, le gagné pas encore versé (« Gagné (non versé) ») ; jamais additionnés. Premier euro (règle du porteur) : une ligne « Encaissé » positive, ou une ligne « Gagné (non versé) » qui ne vient pas de ses propres achats (« achats du porteur » dans le libellé ou la note). L'avancement mesure la marche vers le revenu régulier, pas vers le premier euro.
+- Page Tableau (7 décembre 2026) : sections et blocs du briefing repliables, filtres par projet, mémoire du navigateur ; détail dans README.md (« Page Tableau plus lisible »). Une section ajoutée à la page prend la même structure (`data-repli`, bouton `data-repli-b`, corps `.pl-repli-corps`) et un lien du sommaire.
 
 
 ## Copies de GERI pour d'autres personnes (22 novembre 2026)

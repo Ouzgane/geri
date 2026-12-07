@@ -1,22 +1,27 @@
 // Pilotage des projets : calculs et dessins.
 
+// Les calculs du pilotage sont dans pilotage.js, partagés avec Geri (mêmes références A1, A2…).
+const PC = window.PILOTAGE_CALCULS;
+
+// Revenus (07/12/2026) : l'encaissé (lignes « Encaissé », « Remboursé » en négatif) et le gagné non
+// versé (« Gagné (non versé) », par exemple une commission Amazon avant paiement) sont deux chiffres
+// distincts ; seul l'encaissé est un revenu. Calcul dans pilotage.js (PC.syntheseRevenus).
 dash.calc('revenu_par_projet', {
   title: 'Revenu par projet',
-  description: 'Somme des encaissements du journal des revenus pour chaque projet : au total et sur les 30 derniers jours.',
+  description: 'Encaissé et gagné non versé de chaque projet, au total et sur les 30 derniers jours, et premier euro.',
   inputs: ['projets', 'revenus'],
   fn: (projets, revenus) => {
-    const montant = (ligne) => {
-      const n = Number(String(ligne.montant ?? '').replace(/\s/g, '').replace(',', '.'));
-      return Number.isFinite(n) ? n : 0;
-    };
-    const depuis30j = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const R = PC.syntheseRevenus(revenus);
     return projets.map((projet) => {
-      const lignes = revenus.filter((ligne) => ligne.projet_id === projet.id);
+      const x = R.par_projet[projet.id] || {};
       return {
         id: projet.id,
         projet: projet.projet,
-        revenu_cumule: lignes.reduce((total, ligne) => total + montant(ligne), 0),
-        revenu_30j: lignes.filter((ligne) => String(ligne.date) >= depuis30j).reduce((total, ligne) => total + montant(ligne), 0),
+        revenu_cumule: x.encaisse || 0,
+        revenu_30j: x.encaisse_30j || 0,
+        gagne: x.gagne || 0,
+        gagne_porteur: x.gagne_porteur || 0,
+        premier_euro: !!x.premier_euro,
         objectif_mensuel: projet.objectif_mensuel ?? null,
       };
     });
@@ -25,25 +30,22 @@ dash.calc('revenu_par_projet', {
 
 dash.calc('kpi', {
   title: 'Indicateurs du portefeuille',
-  description: 'Revenu total, revenu sur 30 jours et les 30 jours précédents, projets qui rapportent, décisions en attente et prises, projet le plus proche du premier euro, avancement moyen, tâches planifiées actives.',
+  description: 'Revenu encaissé (total, 30 derniers jours et les 30 précédents), gagné non versé, projets au premier euro, décisions en attente et prises, projet le plus proche du premier euro, avancement moyen, tâches planifiées actives.',
   inputs: ['projets', 'revenus'],
   fn: (projets, revenus) => {
-    const montant = (ligne) => {
-      const n = Number(String(ligne.montant ?? '').replace(/\s/g, '').replace(',', '.'));
-      return Number.isFinite(n) ? n : 0;
-    };
-    const jour = 86400000;
-    const depuis30j = new Date(Date.now() - 30 * jour).toISOString().slice(0, 10);
-    const depuis60j = new Date(Date.now() - 60 * jour).toISOString().slice(0, 10);
-    const somme = (lignes) => lignes.reduce((total, ligne) => total + montant(ligne), 0);
-    const avecRevenu = new Set(revenus.filter((ligne) => montant(ligne) > 0).map((ligne) => ligne.projet_id));
+    const R = PC.syntheseRevenus(revenus);
+    const avecRevenu = new Set(R.projets_premier_euro);
     const sansRevenu = projets
-      .filter((projet) => !avecRevenu.has(projet.id) && projet.decision !== 'Arrêter')
+      .filter((projet) => !avecRevenu.has(projet.id) && projet.decision !== 'Arrêter' && projet.statut !== 'Arrêté')
       .sort((a, b) => Number(b.avancement) - Number(a.avancement));
+    const nom = (id) => { const p = projets.find((x) => x.id === id); return p ? p.nom_court || p.projet : id; };
     return [{
-      total: somme(revenus),
-      total_30j: somme(revenus.filter((ligne) => String(ligne.date) >= depuis30j)),
-      total_30j_precedents: somme(revenus.filter((ligne) => String(ligne.date) >= depuis60j && String(ligne.date) < depuis30j)),
+      total: R.encaisse,
+      total_30j: R.encaisse_30j,
+      total_30j_precedents: R.encaisse_30j_prec,
+      gagne: R.gagne,
+      gagne_porteur: R.gagne_porteur,
+      gagne_projets: Object.keys(R.par_projet).filter((id) => R.par_projet[id].gagne > 0).map(nom),
       nb_projets: projets.length,
       nb_avec_revenu: projets.filter((projet) => avecRevenu.has(projet.id)).length,
       // Décision vide (« À décider ») ou laissée « À arbitrer » dans Notion : la décision reste à prendre.
@@ -58,19 +60,10 @@ dash.calc('kpi', {
 });
 
 dash.calc('revenu_mensuel', {
-  title: 'Encaissements par mois',
-  description: 'Somme des encaissements du journal des revenus, mois par mois.',
+  title: 'Revenus par mois',
+  description: 'Encaissé et gagné non versé, mois par mois.',
   inputs: ['revenus'],
-  fn: (revenus) => {
-    const parMois = new Map();
-    for (const ligne of revenus) {
-      const mois = String(ligne.date ?? '').slice(0, 7);
-      const n = Number(String(ligne.montant ?? '').replace(/\s/g, '').replace(',', '.'));
-      if (!/^\d{4}-\d{2}$/.test(mois) || !Number.isFinite(n)) continue;
-      parMois.set(mois, (parMois.get(mois) ?? 0) + n);
-    }
-    return [...parMois].sort((a, b) => a[0].localeCompare(b[0])).map(([mois, montant]) => ({ mois, montant }));
-  },
+  fn: (revenus) => PC.syntheseRevenus(revenus).mois.map((m) => ({ mois: m.mois, montant: m.encaisse, gagne: m.gagne })),
 });
 
 // ---------- Outils partagés ----------
@@ -98,6 +91,13 @@ const euros = (v) => {
   return frNum.format(Number.isInteger(n) ? '$,.0f' : '$,.2f')(n);
 };
 const jourLisible = (s, f = fmtJour) => { const d = parseJour(String(s ?? '')); return d ? f(d) : '—'; };
+// Une couleur par projet, dans l'ordre de la base Projets : la même partout (étiquettes du briefing et
+// de ta liste, page « Plan et actions », trajectoires, détail d'une action). « Pilotage » est en gris.
+const couleurProjet = (id) => {
+  const ids = (dash.data('projets').data || []).map((p) => p.id);
+  const i = ids.indexOf(id);
+  return i < 0 ? C.pause : SERIES[i % SERIES.length];
+};
 const RECO = { 'Accélérer': C.ok, 'Maintenir': C.cyan, 'À arbitrer': C.warn, 'Mettre en pause': C.pause, 'Arrêter': C.bad };
 const DYN = { 'En hausse': C.ok, 'Stable': C.cyan, 'Au ralenti': C.warn, 'Au point mort': C.bad };
 const recoCouleur = (r) => RECO[r] || C.pause;
@@ -126,6 +126,9 @@ const marquer = (n, source, champ, ou) => {
 };
 const ouId = (id) => 'id=' + encodeURIComponent(id);
 const lignesTexte = (v) => String(v ?? '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
+// Lignes d'infobulle sur le revenu d'un projet : encaissé, puis gagné non versé s'il y en a.
+const lignesRevenu = (r) => [`Revenu encaissé : ${euros(r ? r.revenu_cumule : 0)}`,
+  ...(r && r.gagne > 0 ? [`Gagné, pas encore versé : ${euros(r.gagne)}${r.gagne_porteur > 0 ? ` (dont ${euros(r.gagne_porteur)} sur tes achats)` : ''}`] : [])];
 const derniersRapports = (rapports) => {
   const parProjet = new Map();
   for (const r of rapports) {
@@ -207,8 +210,6 @@ const kpi0 = (k) => (Array.isArray(k) && k.length ? k[0] : {});
 const synth0 = (s) => (Array.isArray(s) && s.length ? s[0] : {});
 
 texte('date-rapport', ['syntheses'], (s) => jourLisible(synth0(s).date, fmtJourLong));
-texte('lede-nbrev', ['kpi'], (k) => kpi0(k).nb_avec_revenu);
-texte('lede-total', ['kpi'], (k) => euros(kpi0(k).total));
 texte('lede-proche', ['kpi'], (k) => kpi0(k).proche_projet);
 texte('lede-proche-av', ['kpi'], (k) => (kpi0(k).proche_avancement == null ? null : kpi0(k).proche_avancement + ' %'));
 texte('lede-dec', ['kpi'], (k) => kpi0(k).nb_a_decider);
@@ -222,12 +223,31 @@ texte('k-auto', ['kpi'], (k) => kpi0(k).nb_automatisations);
 texte('s-titre', ['syntheses'], (s) => synth0(s).titre);
 texte('s-texte', ['syntheses'], (s) => synth0(s).synthese, true);
 
-dash.draw('lede-switch', () => {
-  if (statut('kpi') !== 'ok') return;
-  const avec = Number(kpi0(dash.data('kpi').data).nb_avec_revenu) > 0;
-  document.querySelectorAll('[data-lede]').forEach((n) => {
-    n.hidden = n.getAttribute('data-lede') === 'zero' ? avec : !avec;
-  });
+// Phrase d'accueil sur le revenu : l'encaissé d'abord, le gagné non versé à part (07/12/2026).
+dash.draw('lede-revenu', (n) => {
+  const s = statut('kpi');
+  if (s !== 'ok') { n.textContent = s === 'loading' ? '' : '—'; return; }
+  const k = kpi0(dash.data('kpi').data);
+  const b = (t) => el('b', null, t);
+  const parts = Number(k.total) !== 0
+    ? [document.createTextNode('Revenu encaissé : '), b(euros(k.total)), document.createTextNode(` au total, dont ${euros(k.total_30j)} sur les 30 derniers jours.`)]
+    : [document.createTextNode('Aucun revenu encaissé pour l’instant.')];
+  if (Number(k.gagne) > 0) {
+    parts.push(document.createTextNode(' Gagné, pas encore versé : '), b(euros(k.gagne)));
+    parts.push(document.createTextNode(`${k.gagne_projets.length ? ' (' + k.gagne_projets.join(', ') + ')' : ''}${Number(k.gagne_porteur) > 0 ? `, dont ${euros(k.gagne_porteur)} sur tes propres achats` : ''}.`));
+  }
+  parts.push(document.createTextNode(' '));
+  n.replaceChildren(...parts);
+});
+
+// Gagné non versé, sous le revenu encaissé (rien quand il n'y en a pas).
+// (Une classe et non l'attribut hidden : dash-shim.js ne dessine pas dans un élément caché.)
+dash.draw('k-gagne', (n) => {
+  const k = statut('kpi') === 'ok' ? kpi0(dash.data('kpi').data) : {};
+  n.classList.toggle('pl-vide', !(Number(k.gagne) > 0));
+  if (!(Number(k.gagne) > 0)) return;
+  n.replaceChildren(document.createTextNode('Gagné, pas encore versé : '), el('b', null, euros(k.gagne)),
+    document.createTextNode(Number(k.gagne_porteur) > 0 ? ` (dont ${euros(k.gagne_porteur)} sur tes achats)` : ''));
 });
 
 dash.draw('k-30j-delta', (n) => {
@@ -239,20 +259,6 @@ dash.draw('k-30j-delta', (n) => {
   v.style.color = ecart > 0 ? C.ok : ecart < 0 ? C.bad : C.muted;
   n.append(v, document.createTextNode(' par rapport aux 30 jours précédents'));
 });
-
-const liste = (nom, champ) => {
-  dash.draw(nom, (n) => {
-    if (statut('syntheses') !== 'ok') { n.replaceChildren(); return; }
-    const items = lignesTexte(synth0(dash.data('syntheses').data)[champ]);
-    const anim = mouvement() && premiereFois(nom);
-    n.replaceChildren(...(items.length ? items : ['Rien à signaler.']).map((t, i) => {
-      const li = el('li', anim ? 'hud-in' : null, t);
-      if (anim) li.style.animationDelay = (0.25 + i * 0.12) + 's';
-      return li;
-    }));
-  });
-};
-liste('s-arbitrages', 'arbitrages');
 
 // ---------- Cœur : revenu cumulé et jauges ----------
 dash.draw('reacteur', (n) => {
@@ -326,7 +332,7 @@ dash.draw('holo', {
     const wrap = el('div', 'hud-holo-wrap');
     const cv = document.createElement('canvas');
     cv.setAttribute('role', 'img');
-    cv.setAttribute('aria-label', 'Hologramme : chaque projet est une colonne. Position au sol selon l\'avancement et l\'effort restant, hauteur selon le potentiel à 12 mois, couleur selon la recommandation.');
+    cv.setAttribute('aria-label', 'Hologramme : chaque projet est une colonne. Position au sol selon l\'avancement vers le revenu régulier et l\'effort restant, hauteur selon le potentiel à 12 mois, couleur selon la recommandation.');
     wrap.appendChild(cv);
     const msg = el('div', 'hud-holo-msg');
     msg.hidden = true;
@@ -358,7 +364,7 @@ dash.draw('holo', {
           `Recommandation : ${p.p.recommandation || '—'}`,
           `Ta décision : ${p.p.decision || '—'}`,
           `Avancement ${p.p.avancement} % · potentiel ${p.p.potentiel}/5 · effort ${p.p.effort}/5`,
-          `Revenu cumulé : ${euros(r ? r.revenu_cumule : 0)}`,
+          ...lignesRevenu(r),
         ]);
       } else st.tip.cacher();
       if (!st.anim) rendreHolo(st, performance.now());
@@ -497,7 +503,7 @@ dash.draw('matrice', (n) => {
   const x = d3.scaleLinear([0, 100], [m.left, W - m.right]);
   const y = d3.scaleLinear([0.5, 5.5], [H - m.bottom, m.top]);
   const svg = d3.select(n).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
-    .attr('role', 'img').attr('aria-label', 'Matrice d\'arbitrage : potentiel de revenu à 12 mois selon l\'avancement vers le premier euro, un point par projet');
+    .attr('role', 'img').attr('aria-label', 'Matrice d\'arbitrage : potentiel de revenu à 12 mois selon l\'avancement vers le revenu régulier, un point par projet');
   const glow = lueur(svg, 'hud-glow-plan', 3);
   const xm = x(50), ym = y(3);
   svg.append('g').selectAll('line').data([[xm, m.top, xm, H - m.bottom], [m.left, ym, W - m.right, ym]]).join('line')
@@ -516,7 +522,7 @@ dash.draw('matrice', (n) => {
   const ay = svg.append('g').attr('transform', `translate(${m.left},0)`)
     .call(d3.axisLeft(y).tickValues([1, 2, 3, 4, 5]).tickFormat(d3.format('d')).tickSizeOuter(0));
   [ax, ay].forEach(axeStyle);
-  svg.append('text').attr('x', (m.left + W - m.right) / 2).attr('y', H - 8).attr('text-anchor', 'middle').text('AVANCEMENT VERS LE PREMIER EURO');
+  svg.append('text').attr('x', (m.left + W - m.right) / 2).attr('y', H - 8).attr('text-anchor', 'middle').text(W < 420 ? 'AVANCEMENT (REVENU RÉGULIER)' : 'AVANCEMENT VERS LE REVENU RÉGULIER');
   svg.append('text').attr('transform', `translate(12,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('POTENTIEL À 12 MOIS (1 À 5)');
   const vus = new Map();
   const pts = projets.map((p) => {
@@ -553,52 +559,84 @@ dash.draw('matrice', (n) => {
       `Recommandation : ${d.p.recommandation || '—'}`,
       `Ta décision : ${d.p.decision || '—'}`,
       `Avancement ${d.p.avancement} % · potentiel ${d.p.potentiel}/5 · effort ${d.p.effort}/5`,
-      `Revenu cumulé : ${euros(r ? r.revenu_cumule : 0)}`,
+      ...lignesRevenu(r),
     ]);
   }).on('pointerleave', () => tip.cacher());
 });
 
 // ---------- Flux de revenus ----------
+// Par projet : l'encaissé en trait plein (remboursements déduits), le gagné non versé hachuré à sa
+// suite, l'objectif mensuel en trait orange. Les projets sans aucune ligne tiennent sur une phrase.
 dash.draw('rev-projets', (n) => {
   const s = statut('projets', 'revenu_par_projet');
   if (s !== 'ok') { n.replaceChildren(messageEtat(s)); return; }
   const projets = new Map(dash.data('projets').data.map((p) => [p.id, p]));
-  const rows = [...(dash.data('revenu_par_projet').data || [])].sort((a, b) =>
-    (b.revenu_cumule - a.revenu_cumule) || ((projets.get(b.id)?.potentiel || 0) - (projets.get(a.id)?.potentiel || 0)));
-  const max = Math.max(1, ...rows.map((r) => Number(r.revenu_cumule) || 0), ...rows.map((r) => Number(r.objectif_mensuel) || 0));
-  n.replaceChildren();
-  const box = el('div', 'hud-rows');
-  n.appendChild(box);
+  const tous = dash.data('revenu_par_projet').data || [];
+  const avec = tous.filter((r) => r.revenu_cumule !== 0 || r.gagne > 0 || Number(r.objectif_mensuel) > 0)
+    .sort((a, b) => (b.revenu_cumule - a.revenu_cumule) || (b.gagne - a.gagne) || ((projets.get(b.id)?.potentiel || 0) - (projets.get(a.id)?.potentiel || 0)));
+  const sans = tous.filter((r) => !avec.includes(r));
+  const max = Math.max(1, ...avec.map((r) => Math.max(0, r.revenu_cumule) + Math.max(0, r.gagne)), ...avec.map((r) => Number(r.objectif_mensuel) || 0));
+  const parts = [];
   const tip = infobulle(n);
-  rows.forEach((r, i) => {
-    const p = projets.get(r.id) || {};
-    const ligne = el('div', 'hud-rowbar');
-    const piste = el('div', 'hud-track');
-    const barre = el('i');
-    barre.style.width = (100 * (Number(r.revenu_cumule) || 0) / max) + '%';
-    piste.appendChild(barre);
-    piste.style.setProperty('--d', (i * 0.3).toFixed(1) + 's');
-    if (Number(r.objectif_mensuel) > 0) {
-      const obj = el('em');
-      obj.style.left = (100 * Number(r.objectif_mensuel) / max) + '%';
-      piste.appendChild(obj);
-    }
-    const val = marquer(el('span', 'hud-num', euros(r.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ouId(r.id));
-    ligne.append(el('span', null, p.nom_court || r.projet), piste, val);
-    ligne.addEventListener('pointermove', (event) => tip.montrer(event, r.projet, [
-      `Revenu cumulé : ${euros(r.revenu_cumule)}`,
-      `30 derniers jours : ${euros(r.revenu_30j)}`,
-      `Objectif mensuel : ${Number(r.objectif_mensuel) > 0 ? euros(r.objectif_mensuel) : 'non fixé'}`,
-    ]));
-    ligne.addEventListener('pointerleave', () => tip.cacher());
-    box.appendChild(ligne);
-  });
+  if (avec.length) {
+    const box = el('div', 'hud-rows');
+    avec.forEach((r, i) => {
+      const p = projets.get(r.id) || {};
+      const ligne = el('div', 'hud-rowbar');
+      const piste = el('div', 'hud-track pl-rev-piste');
+      const enc = Math.max(0, r.revenu_cumule);
+      const barre = el('i');
+      barre.style.width = (100 * enc / max) + '%';
+      piste.appendChild(barre);
+      if (r.gagne > 0) {
+        const g = el('i', 'pl-gagne');
+        g.style.left = (100 * enc / max) + '%';
+        g.style.width = (100 * r.gagne / max) + '%';
+        piste.appendChild(g);
+      }
+      piste.style.setProperty('--d', (i * 0.3).toFixed(1) + 's');
+      if (Number(r.objectif_mensuel) > 0) {
+        const obj = el('em');
+        obj.style.left = (100 * Number(r.objectif_mensuel) / max) + '%';
+        piste.appendChild(obj);
+      }
+      const val = el('span', 'hud-num pl-rev-val');
+      val.append(marquer(el('b', null, euros(r.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ouId(r.id)));
+      if (r.gagne > 0) val.append(el('small', null, '+ ' + euros(r.gagne) + ' gagnés'));
+      const nom = el('span', 'pl-rev-nom');
+      const pastille = el('i', 'pa-pastille'); pastille.style.background = couleurProjet(r.id);
+      nom.append(pastille, document.createTextNode(p.nom_court || r.projet));
+      ligne.append(nom, piste, val);
+      ligne.addEventListener('pointermove', (event) => tip.montrer(event, r.projet, [
+        ...lignesRevenu(r),
+        `Encaissé sur 30 jours : ${euros(r.revenu_30j)}`,
+        `Objectif mensuel : ${Number(r.objectif_mensuel) > 0 ? euros(r.objectif_mensuel) : 'non fixé'}`,
+        r.premier_euro ? 'Premier euro : oui' : 'Premier euro : pas encore',
+      ]));
+      ligne.addEventListener('pointerleave', () => tip.cacher());
+      box.appendChild(ligne);
+    });
+    parts.push(box);
+    const leg = el('div', 'hud-legend pl-rev-legende');
+    const cle = (cls, t) => { const sp = el('span'); sp.append(el('i', cls), document.createTextNode(t)); return sp; };
+    leg.append(cle('pl-cle-enc', 'Encaissé'));
+    if (avec.some((r) => r.gagne > 0)) leg.append(cle('pl-cle-gagne', 'Gagné, pas encore versé'));
+    if (avec.some((r) => Number(r.objectif_mensuel) > 0)) leg.append(cle('pl-cle-obj', 'Objectif mensuel'));
+    parts.push(leg);
+  } else {
+    const flat = el('div', 'hud-flat');
+    flat.append(el('i'), el('span', null, 'En attente du premier euro'));
+    parts.push(flat);
+  }
+  if (sans.length) parts.push(el('p', 'hud-note pl-rev-sans', `Sans revenu ni gain enregistré : ${sans.map((r) => projets.get(r.id)?.nom_court || r.projet).join(', ')}.`));
+  n.replaceChildren(...parts);
 });
 
+// Par mois : l'encaissé en barre pleine, le gagné non versé hachuré au-dessus.
 dash.draw('rev-mois', (n) => {
   const s = statut('revenu_mensuel');
   if (s !== 'ok') { n.replaceChildren(messageEtat(s)); return; }
-  const mois = dash.data('revenu_mensuel').data || [];
+  const mois = (dash.data('revenu_mensuel').data || []).filter((d) => d.montant !== 0 || d.gagne !== 0);
   if (!mois.length) {
     const vide = el('div', 'hud-flat');
     vide.append(el('i'), el('span', null, 'En attente du premier encaissement'));
@@ -609,30 +647,43 @@ dash.draw('rev-mois', (n) => {
   const W = Math.max(280, n.clientWidth || 600), H = 230;
   const m = { top: 12, right: 12, bottom: 28, left: 62 };
   const x = d3.scaleBand(mois.map((d) => d.mois), [m.left, W - m.right]).padding(0.3);
-  const y = d3.scaleLinear([0, d3.max(mois, (d) => d.montant) || 1], [H - m.bottom, m.top]).nice();
+  const haut = (d) => Math.max(0, d.montant) + Math.max(0, d.gagne);
+  const y = d3.scaleLinear([Math.min(0, d3.min(mois, (d) => d.montant)), d3.max(mois, haut) || 1], [H - m.bottom, m.top]).nice();
   const svg = d3.select(n).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
-    .attr('role', 'img').attr('aria-label', 'Encaissements par mois, en euros');
+    .attr('role', 'img').attr('aria-label', 'Revenus par mois, en euros : ' + mois.map((d) => `${fmtMois(parseJour(d.mois + '-01'))}, ${euros(d.montant)} encaissés${d.gagne > 0 ? ' et ' + euros(d.gagne) + ' gagnés pas encore versés' : ''}`).join(' ; '));
   const glow = lueur(svg, 'hud-glow-mois', 3);
-  const grad = svg.select('defs').append('linearGradient').attr('id', 'hud-bar-grad').attr('x1', 0).attr('x2', 0).attr('y1', 1).attr('y2', 0);
+  const defs = svg.select('defs');
+  const grad = defs.append('linearGradient').attr('id', 'hud-bar-grad').attr('x1', 0).attr('x2', 0).attr('y1', 1).attr('y2', 0);
   grad.append('stop').attr('offset', '0%').attr('stop-color', C.cyan).attr('stop-opacity', 0.25);
   grad.append('stop').attr('offset', '100%').attr('stop-color', C.ok).attr('stop-opacity', 0.95);
+  const hach = defs.append('pattern').attr('id', 'pl-hachures').attr('width', 6).attr('height', 6).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
+  hach.append('rect').attr('width', 6).attr('height', 6).style('fill', 'rgba(180,140,255,.12)');
+  hach.append('rect').attr('width', 2.5).attr('height', 6).style('fill', C.violet);
   svg.append('g').attr('transform', `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(4).tickFormat((v) => euros(v)).tickSize(-(W - m.left - m.right)))
     .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'rgba(77,227,255,.1)'); g.selectAll('text').attr('font-size', null).attr('font-family', null); });
   const pas = Math.ceil(mois.length / Math.max(1, Math.floor((W - m.left) / 70)));
   svg.append('g').attr('transform', `translate(0,${H - m.bottom})`)
     .call(d3.axisBottom(x).tickValues(mois.map((d) => d.mois).filter((_, i) => i % pas === 0)).tickFormat((v) => fmtMois(parseJour(v + '-01'))).tickSizeOuter(0))
     .call(axeStyle);
+  // Des barres de 64 px au plus, centrées sur leur mois (deux mois ne font pas deux murs).
+  const bw = Math.min(x.bandwidth(), 64), bx = (d) => x(d.mois) + (x.bandwidth() - bw) / 2;
   const tip = infobulle(n);
   const anim = mouvement() && premiereFois('rev-mois');
-  const bars = svg.append('g').selectAll('rect').data(mois).join('rect')
-    .attr('x', (d) => x(d.mois)).attr('width', x.bandwidth()).attr('rx', 3)
+  const montrer = (event, d) => tip.montrer(event, fmtMois(parseJour(d.mois + '-01')), [`Encaissé : ${euros(d.montant)}`, ...(d.gagne > 0 ? [`Gagné, pas encore versé : ${euros(d.gagne)}`] : [])]);
+  const g = svg.append('g');
+  const bars = g.selectAll('rect.pl-enc').data(mois).join('rect').attr('class', 'pl-enc')
+    .attr('x', bx).attr('width', bw).attr('rx', 3)
     .style('fill', 'url(#hud-bar-grad)').attr('filter', glow)
-    .each(function (d) { marquer(this, 'revenu_mensuel', 'montant', 'mois=' + encodeURIComponent(d.mois)); })
-    .on('pointerenter pointermove', (event, d) => tip.montrer(event, fmtMois(parseJour(d.mois + '-01')), [euros(d.montant)]))
-    .on('pointerleave', () => tip.cacher());
+    .each(function (d) { marquer(this, 'revenu_mensuel', 'montant', 'mois=' + encodeURIComponent(d.mois)); });
+  const gagnes = g.selectAll('rect.pl-gag').data(mois.filter((d) => d.gagne > 0)).join('rect').attr('class', 'pl-gag')
+    .attr('x', bx).attr('width', bw).attr('rx', 3)
+    .style('fill', 'url(#pl-hachures)').style('stroke', C.violet).style('stroke-width', 1)
+    .attr('y', (d) => y(Math.max(0, d.montant) + d.gagne)).attr('height', (d) => Math.abs(y(Math.max(0, d.montant)) - y(Math.max(0, d.montant) + d.gagne)));
+  [bars, gagnes].forEach((b) => b.on('pointerenter pointermove', montrer).on('pointerleave', () => tip.cacher()));
   if (anim) {
     bars.attr('y', y(0)).attr('height', 0).transition().duration(900).delay((d, i) => i * 80).ease(d3.easeCubicOut)
       .attr('y', (d) => y(Math.max(0, d.montant))).attr('height', (d) => Math.abs(y(0) - y(d.montant)));
+    gagnes.style('opacity', 0).transition().delay(700).duration(500).style('opacity', 1);
   } else {
     bars.attr('y', (d) => y(Math.max(0, d.montant))).attr('height', (d) => Math.abs(y(0) - y(d.montant)));
   }
@@ -657,7 +708,7 @@ dash.draw('cartes', (n) => {
   const cle = {
     potentiel: (p) => [Number(p.potentiel) || 0, Number(p.avancement) || 0],
     avancement: (p) => [Number(p.avancement) || 0, Number(p.potentiel) || 0],
-    revenu: (p) => [Number(revenus.get(p.id)?.revenu_cumule) || 0, Number(p.avancement) || 0],
+    revenu: (p) => [(Number(revenus.get(p.id)?.revenu_cumule) || 0) * 1e6 + (Number(revenus.get(p.id)?.gagne) || 0), Number(p.avancement) || 0],
     activite: (p) => [String(p.derniere_activite || ''), Number(p.potentiel) || 0],
   }[PP.tri] || ((p) => [0, 0]);
   projets = [...projets].sort((a, b) => {
@@ -711,12 +762,18 @@ dash.draw('cartes', (n) => {
       const enRetard = siennes.filter((a) => a.retard > 0).length;
       const ch = el('a', 'hud-chip pl-chip-liste' + (enRetard ? ' pl-chip-retard' : ''), `${siennes.length} action${siennes.length > 1 ? 's' : ''} pour toi${enRetard ? ` · ${enRetard} en retard` : ''}`);
       ch.href = '#ma-liste';
+      // Ouvre « Ta liste » filtrée sur ce projet (tableau.js).
+      ch.addEventListener('click', (e) => { if (typeof montrerListeProjet === 'function') { e.preventDefault(); montrerListeProjet(p.id); } });
       chips.appendChild(ch);
     }
     const kv = el('dl', 'hud-kv');
     const ligne = (label, valeur, cible = kv) => { cible.append(el('dt', null, label)); const d = el('dd'); d.append(valeur); cible.append(d); };
     ligne('Décision', marquer(el('span', null, p.decision || '—'), 'projets', 'decision', ou));
-    ligne('Revenu', marquer(el('span', 'hud-num', euros(revenus.get(p.id)?.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ou));
+    const rv = revenus.get(p.id) || {};
+    const revenu = el('span');
+    revenu.append(marquer(el('span', 'hud-num', euros(rv.revenu_cumule)), 'revenu_par_projet', 'revenu_cumule', ou), document.createTextNode(' encaissé'));
+    if (rv.gagne > 0) revenu.append(el('span', 'pl-carte-gagne', ` · ${euros(rv.gagne)} gagnés, pas encore versés${rv.gagne_porteur > 0 ? ` (dont ${euros(rv.gagne_porteur)} sur tes achats)` : ''}`));
+    ligne('Revenu', revenu);
     const pot = el('span');
     pot.append(pips(p.potentiel), marquer(el('span', null, p.potentiel), 'projets', 'potentiel', ou), document.createTextNode('/5'));
     ligne('Potentiel', pot);
@@ -771,7 +828,7 @@ dash.draw('evolution', (n) => {
   if (!rapports.length) { n.replaceChildren(el('p', 'hud-empty', 'Pas encore de rapport.')); return; }
   n.replaceChildren();
   const series = d3.groups(rapports, (r) => r.projet_id).map(([id, pts]) => ({ id, nom: noms.get(id) || pts[0].projet, pts: pts.sort((a, b) => a.d - b.d) }));
-  const couleur = new Map(series.map((sr, i) => [sr.id, SERIES[i % SERIES.length]]));
+  const couleur = new Map(series.map((sr) => [sr.id, couleurProjet(sr.id)]));
   const W = Math.max(280, n.clientWidth || 600), H = Math.round(Math.max(260, Math.min(360, W * 0.5)));
   const m = { top: 12, right: 16, bottom: 30, left: 44 };
   let [d0, d1] = d3.extent(rapports, (r) => r.d);
@@ -817,8 +874,6 @@ dash.draw('evolution', (n) => {
 });
 
 // ---------- Pilotage : ta liste, gouvernance, traction (ajouté le 15/11/2026) ----------
-// Les calculs sont dans pilotage.js, partagés avec Geri (mêmes références A1, A2…).
-const PC = window.PILOTAGE_CALCULS;
 const plafondProjets = () => Number((window.PILOTAGE_IA || {}).plafondProjets) || 3;
 const nombreFr = (v) => (typeof v === 'number' ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v) : '—');
 const valeurMesure = (indicateur, v) => (/€/.test(String(indicateur)) ? euros(v) : nombreFr(v));
@@ -832,16 +887,6 @@ dash.calc('gouv', { title: 'Gouvernance', description: 'Projets ouverts, décisi
 texte('k-liste', ['liste_resume'], (r) => kpi0(r).toi);
 texte('k-liste-retard', ['liste_resume'], (r) => kpi0(r).en_retard);
 texte('k-liste-cumul', ['liste_resume'], (r) => (kpi0(r).retard_cumule == null ? null : kpi0(r).retard_cumule + ' j'));
-
-// Filtre de la liste (contrôle fixe).
-PP.qui = 'Toi';
-document.querySelectorAll('[data-qui]').forEach((b) => {
-  b.addEventListener('click', () => {
-    PP.qui = b.getAttribute('data-qui');
-    document.querySelectorAll('[data-qui]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    dash.draw('ma-liste');
-  });
-});
 
 const IMPACT_COUL = { Revenu: C.ok, 'Décision': C.warn, Obligation: C.bad, 'Vérification': C.pause };
 const quand = (a) => (a.retard > 0 ? `${a.retard} j de retard` : a.dans === 0 ? 'aujourd’hui' : a.dans === 1 ? 'demain' : a.dans !== null ? `dans ${a.dans} j` : a.age !== null ? `ouverte il y a ${a.age} j` : '');
@@ -861,53 +906,6 @@ async function cocherAction(a, bouton, statutCible, ligne) {
     err.textContent = e && e.message === 'Failed to fetch' ? 'Relais injoignable.' : (e && e.message) || 'Échec.';
   }
 }
-
-dash.draw('ma-liste', (n) => {
-  const s = statut('liste');
-  if (s !== 'ok') { n.replaceChildren(messageEtat(s)); return; }
-  const meta = meta0();
-  if (meta.bases && meta.bases.actions === 'erreur') { n.replaceChildren(el('p', 'hud-empty', 'La base Actions n’est pas lisible : partage-la avec l’intégration Notion de Geri.')); return; }
-  const l = dash.data('liste').data.filter((a) => PP.qui === 'Tout' || a.qui === PP.qui);
-  if (!l.length) { n.replaceChildren(el('p', 'hud-empty', PP.qui === 'Toi' ? 'Rien ne t’attend pour l’instant.' : 'Rien dans cette vue.')); return; }
-  const anim = mouvement() && premiereFois('ma-liste');
-  n.replaceChildren(...l.map((a, i) => {
-    const li = el('li', 'pl-item' + (a.retard > 0 ? ' pl-retard' : '') + (anim ? ' hud-in' : ''));
-    if (anim) li.style.animationDelay = (i * 0.04) + 's';
-    li.id = 'action-' + a.ref;
-    const corps = el('div', 'pl-corps');
-    const meta = el('div', 'pl-meta');
-    const imp = el('span', 'hud-chip pl-impact', a.impact || '—');
-    imp.style.setProperty('--c', IMPACT_COUL[a.impact] || C.pause);
-    meta.append(el('span', 'pl-projet', a.projet_nom), imp);
-    if (a.qui && a.qui !== 'Toi') meta.append(el('span', 'hud-chip', a.qui));
-    const q = quand(a);
-    if (q) meta.append(el('span', 'pl-quand' + (a.retard > 0 ? ' pl-quand-retard' : ''), q));
-    corps.append(titreOuvrant(a), meta);
-    if (a.ou) corps.append(el('div', 'pl-ou', 'Où : ' + a.ou));
-    rendreCliquable(li, a);
-    const b = el('button', 'pl-fait', 'C’est fait');
-    b.type = 'button';
-    b.addEventListener('click', () => cocherAction(a, b, 'Fait', li));
-    li.append(el('span', 'pl-ref', a.ref), corps, b);
-    return li;
-  }));
-});
-
-dash.draw('liste-faite', (n) => {
-  if (statut('actions', 'projets') !== 'ok') { n.replaceChildren(); return; }
-  const f = PC.faites(dash.data('actions').data, dash.data('projets').data);
-  vide(n, !f.length);
-  n.replaceChildren(...f.map((a) => {
-    const li = el('li', 'pl-item pl-item-fait');
-    const corps = el('div', 'pl-corps');
-    corps.append(el('div', 'pl-titre', a.titre), el('div', 'pl-meta', `${a.projet_nom} · fait le ${jourLisible(a.faite, fmtJourCourt)}`));
-    const b = el('button', 'pl-fait pl-rouvrir', 'Rouvrir');
-    b.type = 'button';
-    b.addEventListener('click', () => cocherAction(a, b, 'À faire', li));
-    li.append(el('span', 'pl-ref', '✓'), corps, b);
-    return li;
-  }));
-});
 
 // Pull requests ouvertes et échecs récents, lus sur GitHub par le relais (lecture seule).
 dash.draw('prs-attente', (n) => {
@@ -936,14 +934,7 @@ dash.draw('prs-attente', (n) => {
   n.replaceChildren(...(lignes.length ? lignes : [el('p', 'hud-empty', 'Aucune pull request ouverte, aucun échec sur 7 jours.')]));
 });
 
-// ---------- Briefing : ce qui a changé, revue, alertes nouvelles ----------
-dash.draw('s-changements', (n) => {
-  if (statut('syntheses') !== 'ok') { n.replaceChildren(); return; }
-  const items = lignesTexte(synth0(dash.data('syntheses').data).changements);
-  vide(n, !items.length);
-  n.replaceChildren(...items.map((t) => el('li', null, t)));
-});
-
+// ---------- Briefing : revue de la semaine (ce qui a changé, arbitrages et alertes : tableau.js) ----------
 dash.draw('s-revue', (n) => {
   if (statut('syntheses') !== 'ok') { n.replaceChildren(); return; }
   const recentes = (dash.data('syntheses').data || []).filter((s) => s.revue && s.date && PC.jours(s.date, PC.aujourdhui()) <= 7);
@@ -951,24 +942,6 @@ dash.draw('s-revue', (n) => {
   vide(n, !r);
   if (!r) { n.replaceChildren(); return; }
   n.replaceChildren(el('p', 'pl-revue-date', 'Revue du ' + jourLisible(r.date, fmtJourLong)), ...lignesTexte(r.revue).map((t) => el('p', 'pl-revue-l', t)));
-});
-
-dash.draw('s-alertes', (n) => {
-  if (statut('syntheses') !== 'ok') { n.replaceChildren(); return; }
-  const s = dash.data('syntheses').data || [];
-  const items = lignesTexte(synth0(s).alertes);
-  const nouvelles = PC.alertesNouvelles(synth0(s).alertes, s[1] ? s[1].alertes : null);
-  const anim = mouvement() && premiereFois('s-alertes');
-  n.replaceChildren(...(items.length ? items : ['Rien à signaler.']).map((t, i) => {
-    const li = el('li', anim ? 'hud-in' : null);
-    if (anim) li.style.animationDelay = (0.25 + i * 0.12) + 's';
-    if (nouvelles.has(t)) li.append(el('span', 'pl-nouveau', 'Nouveau'));
-    const m = /\(\s*(\d+)\s*(e|er|ème)?\s*jour\s*\)/i.exec(t);
-    if (m) {
-      li.append(document.createTextNode(t.slice(0, m.index)), el('span', 'pl-compteur', m[0].replace(/[()]/g, '')), document.createTextNode(t.slice(m.index + m[0].length)));
-    } else li.append(document.createTextNode(t));
-    return li;
-  }));
 });
 
 // ---------- Gouvernance ----------

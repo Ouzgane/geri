@@ -25,12 +25,7 @@ const PA = {
 PP.planVue = (() => { try { return localStorage.getItem('pilotage.planVue') === 'micro' ? 'micro' : 'macro'; } catch (e) { return 'macro'; } })();
 PP.planFiltre = '';
 
-// Une couleur par projet, dans l'ordre de la base Projets : la même dans les deux vues.
-const couleurProjet = (id) => {
-  const ids = (dash.data('projets').data || []).map((p) => p.id);
-  const i = ids.indexOf(id);
-  return i < 0 ? C.pause : SERIES[i % SERIES.length];
-};
+// Une couleur par projet : couleurProjet (app.js), la même sur tout le site.
 
 // ---------- Navigation entre les pages ----------
 const pageCourante = () => (/^#plan(-|$)/.test(location.hash) ? 'plan' : 'tableau');
