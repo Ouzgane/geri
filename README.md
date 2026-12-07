@@ -20,7 +20,7 @@ Ce dépôt, le site et le projet Claude « GERI » servent uniquement au pilotag
 
 Le site lit Notion en direct, par le relais de Geri (`GET /projets`, jeton requis) : à l'ouverture, au retour sur l'onglet, toutes les 2 minutes et après chaque enregistrement par Geri. L'en-tête indique l'heure de la dernière synchronisation.
 
-- Base **Projets** : décision, statut et objectif toujours repris ; les autres champs dès que la fiche a été modifiée après la publication de la copie chiffrée. Un projet créé dans Notion apparaît aussitôt.
+- Base **Projets** : décision, statut et objectif toujours repris ; les autres champs dès que la fiche a été modifiée après la publication de la copie chiffrée. Un projet créé dans Notion apparaît aussitôt. Une fiche se reconnaît d'abord à son Id, puis à son nom : renommée dans Notion, elle garde sa ligne sous son nouveau nom (avant le 07/12/2026, « Vidéos IA » devenue « Scene Comet » et « Super-app » devenue « Irsal » apparaissaient deux fois).
 - Base **Rapports du matin** : briefing du jour (titre, synthèse, arbitrages, alertes), ce qui a changé depuis la veille, revue du dimanche, indicateurs du pilotage, avancement de chaque projet jour après jour et journal des encaissements.
 - Base **Mesures** : relevés datés de l'indicateur clé et de l'entonnoir de chaque projet (audience, intention, vente, dossier). Écrite chaque matin par le relais (Plausible) et par le rapport du matin.
 - Base **Actions** : « Ta liste », ce qui attend ta main ou celle d'un tiers, avec l'espace du projet où le mener. « C'est fait » sur le site la coche ici.

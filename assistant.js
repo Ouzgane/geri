@@ -896,14 +896,23 @@
   function appliquerNotion(fiches) {
     const projets = donnees.projets;
     const parNom = new Map(projets.map((p) => [normNom(p.projet), p]));
+    const idValide = (id) => !!id && /^[a-z0-9-]{1,40}$/.test(id);
     let change = false;
     for (const f of fiches) {
       if (!f || !f.nom) continue;
-      let p = parNom.get(normNom(f.nom));
+      // Une fiche se reconnaît d'abord à son Id Notion, puis à son nom : une fiche renommée dans Notion
+      // (« Vidéos IA » → « Scene Comet », 07/12/2026) garde sa ligne au lieu d'en ajouter une seconde.
+      let p = (idValide(f.id) && projets.find((q) => q.id === f.id)) || parNom.get(normNom(f.nom));
+      if (p && normNom(p.projet) !== normNom(f.nom)) {
+        p.projet = f.nom;
+        p.nom_court = f.nom.length > 22 ? f.nom.slice(0, 21) + '…' : f.nom;
+        parNom.set(normNom(f.nom), p);
+        change = true;
+      }
       const nouveau = !p;
       if (!p) {
         // Projet ajouté dans Notion depuis le dernier rapport : il apparaît tout de suite.
-        const base = (f.id && /^[a-z0-9-]{1,40}$/.test(f.id) ? f.id : normNom(f.nom).replace(/ /g, '-').slice(0, 40)) || 'projet';
+        const base = (idValide(f.id) ? f.id : normNom(f.nom).replace(/ /g, '-').slice(0, 40)) || 'projet';
         let id = base, n = 2;
         while (projets.some((q) => q.id === id)) id = base + '-' + n++;
         p = { id, projet: f.nom, nom_court: f.nom.length > 22 ? f.nom.slice(0, 21) + '…' : f.nom, decision: 'À décider', statut: null, recommandation: 'À arbitrer',
