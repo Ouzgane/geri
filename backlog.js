@@ -11,9 +11,12 @@ const BL = {
   PRIO: { P1: 'Cette semaine, ou bloque un revenu', P2: 'Ce mois', P3: 'Quand il y a du temps', '': 'Sans priorité' },
   COL: 312, LIGNE: 76, NOEUD: 264, HAUT: 64,
   filtres: (() => {
-    let grouper = 'priorite';
-    try { grouper = localStorage.getItem('pilotage.backlogGroupe') === 'type' ? 'type' : 'priorite'; } catch (e) { /* mémoire indisponible */ }
-    return { type: null, priorite: '', projet: '', bloquees: false, grouper };
+    let grouper = 'priorite', projet = '';
+    try {
+      grouper = localStorage.getItem('pilotage.backlogGroupe') === 'type' ? 'type' : 'priorite';
+      projet = localStorage.getItem('pilotage.backlogProjet') || '';
+    } catch (e) { /* mémoire indisponible */ }
+    return { type: null, priorite: '', projet, bloquees: false, grouper };
   })(),
   donnees: () => kpi0(dash.data('backlog').data),
   // Une action du backlog par son identifiant (pour la vue Micro, ta liste et le détail).
@@ -31,7 +34,12 @@ const blTitre = (titre, projetId) => (typeof repere === 'function' ? PC.sansNomE
 
 const blRedessiner = () => dash.draw('plan-backlog');
 const blActif = () => { const f = BL.filtres; return f.type !== null || !!f.priorite || !!f.projet || f.bloquees; };
-const blEffacer = () => { Object.assign(BL.filtres, { type: null, priorite: '', projet: '', bloquees: false }); blRedessiner(); };
+// Le projet choisi (puces ou carte) reste dans le navigateur, comme le regroupement.
+const blProjet = (id) => {
+  BL.filtres.projet = id || '';
+  try { if (id) localStorage.setItem('pilotage.backlogProjet', id); else localStorage.removeItem('pilotage.backlogProjet'); } catch (e) { /* mémoire indisponible */ }
+};
+const blEffacer = () => { Object.assign(BL.filtres, { type: null, priorite: '', bloquees: false }); blProjet(''); blRedessiner(); };
 
 // Une référence (A12) qui ouvre le détail de l'action ; le titre et le projet en info-bulle.
 function blRef(x, projetCourant) {
@@ -184,7 +192,7 @@ function blCarte(b) {
     bt.type = 'button';
     bt.title = ty ? `Filtrer : ${ty}` : 'Filtrer : actions sans type';
     bt.setAttribute('aria-pressed', String(f.type === ty && !f.projet));
-    bt.addEventListener('click', () => { const on = f.type === ty && !f.projet; f.type = on ? null : ty; f.projet = ''; blRedessiner(); });
+    bt.addEventListener('click', () => { const on = f.type === ty && !f.projet; f.type = on ? null : ty; blProjet(''); blRedessiner(); });
     th.append(bt);
     tete.append(th);
   }
@@ -203,7 +211,7 @@ function blCarte(b) {
     const i = el('i', 'pa-pastille');
     i.style.background = couleurProjet(p.id);
     bn.append(i, document.createTextNode(p.nom));
-    bn.addEventListener('click', () => { const on = f.projet === p.id && f.type === null; f.projet = on ? '' : p.id; f.type = null; blRedessiner(); });
+    bn.addEventListener('click', () => { const on = f.projet === p.id && f.type === null; blProjet(on ? '' : p.id); f.type = null; blRedessiner(); });
     th.append(bn);
     tr.append(th);
     for (const ty of b.types) {
@@ -217,7 +225,7 @@ function blCarte(b) {
         bc.setAttribute('aria-pressed', String(f.projet === p.id && f.type === ty));
         bc.append(document.createTextNode(String(c.n)));
         if (c.p1) bc.append(el('span', 'bl-case-p1', 'P1'));
-        bc.addEventListener('click', () => { const on = f.projet === p.id && f.type === ty; f.projet = on ? '' : p.id; f.type = on ? null : ty; blRedessiner(); });
+        bc.addEventListener('click', () => { const on = f.projet === p.id && f.type === ty; blProjet(on ? '' : p.id); f.type = on ? null : ty; blRedessiner(); });
         td.append(bc);
       } else td.append(el('span', 'bl-case-vide', '·'));
       tr.append(td);
@@ -235,6 +243,33 @@ function blCarte(b) {
   t.append(thead, tbody, tfoot);
   cadre.append(t);
   return cadre;
+}
+
+// Filtre par projet (09/12/2026, demande du porteur) : une puce par projet, avec le nombre d'actions
+// sous les autres filtres (priorité, type, « attendent ») ; une puce sans action est masquée, sauf
+// celle du projet choisi. Le même choix que le clic sur un nom de la carte.
+function blProjets(b) {
+  const f = BL.filtres;
+  const ligne = el('div', 'bl-filtre-ligne');
+  ligne.append(el('span', 'bl-filtre-l', 'Projet'));
+  const groupe = el('div', 'pa-filtres bl-puces');
+  groupe.setAttribute('role', 'group');
+  groupe.setAttribute('aria-label', 'Filtrer par projet');
+  const sous = PC.filtrerBacklog(b, { type: f.type === null ? '' : f.type === '' ? '-' : f.type, priorite: f.priorite, bloquees: f.bloquees });
+  const nb = new Map(sous.map((p) => [p.id, p.actions.length]));
+  const puce = (id, texte, n) => {
+    const bt = el('button', 'pa-filtre');
+    bt.type = 'button';
+    bt.setAttribute('aria-pressed', String(f.projet === id));
+    if (id) { const i = el('i', 'pa-pastille'); i.style.background = couleurProjet(id); bt.append(i); }
+    bt.append(document.createTextNode(texte), el('b', null, String(n)));
+    bt.addEventListener('click', () => { blProjet(f.projet === id ? '' : id); blRedessiner(); });
+    return bt;
+  };
+  groupe.append(puce('', 'Tous les projets', sous.reduce((t, p) => t + p.actions.length, 0)));
+  for (const p of b.projets) if (nb.get(p.id) || f.projet === p.id) groupe.append(puce(p.id, p.nom, nb.get(p.id) || 0));
+  ligne.append(groupe);
+  return ligne;
 }
 
 function blFiltres(b) {
@@ -277,7 +312,9 @@ function blFiltres(b) {
     });
     seg.append(bt);
   }
-  barre.append(groupe, seg);
+  const ligne = el('div', 'bl-filtre-ligne');
+  ligne.append(el('span', 'bl-filtre-l', 'Priorité'), groupe);
+  barre.append(ligne, seg);
   return barre;
 }
 
@@ -288,7 +325,7 @@ dash.draw('plan-backlog', (n) => {
   if (meta.bases && meta.bases.actions === 'erreur') { n.replaceChildren(el('p', 'pa-avis', 'La base Actions n’est pas lisible : partage-la avec l’intégration Notion de Geri.')); return; }
   const b = BL.donnees();
   const f = BL.filtres;
-  if (f.projet && !b.projets.some((p) => p.id === f.projet)) f.projet = '';
+  if (f.projet && !b.projets.some((p) => p.id === f.projet)) blProjet('');
   if (!b.resume || !b.resume.total) { n.replaceChildren(el('p', 'hud-empty', 'Aucune action à faire.')); return; }
   const sortie = [];
   if (b.resume.non_classees === b.resume.total) sortie.push(el('p', 'pa-avis', 'Aucune action n’a encore de type ni de priorité : remplis Type, Priorité et Attend dans la base Notion « Actions ».'));
@@ -301,7 +338,7 @@ dash.draw('plan-backlog', (n) => {
     ...nb(r.bloquees, r.bloquees > 1 ? ' attendent une autre action' : ' attend une autre action'));
   if (r.entre_projets) res.append(document.createTextNode(` · ${r.entre_projets} lien${r.entre_projets > 1 ? 's' : ''} entre projets`));
   if (r.non_classees && r.non_classees < r.total) res.append(document.createTextNode(` · ${r.non_classees} sans type`));
-  sortie.push(res, blCarte(b), blFiltres(b));
+  sortie.push(res, blCarte(b), blProjets(b), blFiltres(b));
 
   // Ce que montre la vue.
   const vue = PC.filtrerBacklog(b, { type: f.type === null ? '' : f.type === '' ? '-' : f.type, priorite: f.priorite, projet: f.projet, bloquees: f.bloquees });
