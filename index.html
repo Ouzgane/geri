@@ -477,7 +477,11 @@ a.pl-titre:hover { text-decoration: underline; }
   background: rgba(220, 246, 255, calc(.03 + var(--x, 0) * .14)); }
 .bl-case-p1 { font-family: var(--hud-mono); font-size: 11px; color: var(--hud-text2); }
 .bl-case-vide { color: var(--hud-muted); opacity: .5; }
-.bl-filtres { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.bl-filtre-ligne { display: flex; align-items: baseline; gap: 8px 14px; }
+.bl-filtre-l { flex: none; min-width: 52px; font-size: 12.5px; color: var(--hud-muted); }
+.bl-filtres { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: -8px; }
+.bl-carte-choisi > * { background-color: rgba(77, 227, 255, .05); }
+.bl-carte-choisi > th[scope="row"] { background-color: #0a2236; }
 .bl-puces { margin-bottom: 0; }
 .bl-seg { margin-left: 0; align-items: center; }
 .bl-seg-l { padding: 0 8px 0 10px; font-size: 12.5px; color: var(--hud-muted); }
@@ -549,6 +553,7 @@ a.pl-titre:hover { text-decoration: underline; }
   .bl-carte-nom { max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
   .bl-item .ad-titre-bouton { -webkit-line-clamp: 3; }
   .pa-seg-plus { display: none; }
+  .bl-filtre-ligne { flex-direction: column; gap: 6px; }
 }
 
 @media (max-width: 760px) {
@@ -1381,7 +1386,7 @@ a.pl-titre:hover { text-decoration: underline; }
 <script src="detail.js?v=20261209"></script>
 <script src="tableau.js?v=20261209"></script>
 <script src="plan.js?v=20261209"></script>
-<script src="backlog.js?v=20261209"></script>
+<script src="backlog.js?v=20261209b"></script>
 <script src="config.js?v=20261207"></script>
 <script src="perso/site.js?v=20261122"></script>
 <script src="geri.js?v=20261117b"></script>
