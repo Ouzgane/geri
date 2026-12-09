@@ -15,7 +15,7 @@ const TOML = readFileSync(join(RACINE, 'relais', 'wrangler.toml'), 'utf8');
 const MDP = 'un mot de passe solide';
 
 // Faux Notion : garde les bases et les pages créées.
-function fauxNotion({ enfants = [] } = {}) {
+function fauxNotion({ enfants = [], proprietes = {} } = {}) {
   const appels = [];
   let n = 0;
   const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -28,6 +28,7 @@ function fauxNotion({ enfants = [] } = {}) {
     if (chemin.startsWith('/databases/')) return rep({ object: 'database', id: chemin.slice(11), data_sources: [{ id: 'ds-de-' + chemin.slice(11), name: 'x' }] });
     if (chemin === '/databases') { n++; return rep({ object: 'database', id: 'db' + n, data_sources: [{ id: 'ds' + n, name: corps.title[0].text.content }] }); }
     if (chemin === '/pages') return rep({ object: 'page', id: 'page-exemple' });
+    if (chemin.startsWith('/data_sources/')) return rep({ object: 'data_source', id: chemin.slice(14), properties: proprietes[chemin.slice(14)] || {} });
     return rep({ message: 'inconnu' }, 400);
   };
   return { appels, fetchImpl };
@@ -125,6 +126,13 @@ test('Notion : sept bases créées sous la page, reliées à Projets, puis une f
       assert.deepEqual(pr.Projet, { relation: { data_source_id: 'ds1', type: 'single_property', single_property: {} } });
     }
   }
+  // Actions : la relation vers elle-même (Attend, et Débloque en retour) une fois la base créée.
+  const liens = appels.filter((a) => a.methode === 'PATCH' && a.chemin.startsWith('/data_sources/'));
+  assert.deepEqual(liens.map((a) => a.chemin), ['/data_sources/ds4']);
+  assert.deepEqual(liens[0].corps.properties, { Attend: { relation: { data_source_id: 'ds4', type: 'dual_property', dual_property: { synced_property_name: 'Débloque' } } } });
+  const actions = creations.find((c) => c.corps.title[0].text.content === 'Actions').corps.initial_data_source.properties;
+  assert.deepEqual(actions.Type.select.options.map((o) => o.name), ['Stratégie', 'Commercial', 'Marketing', 'Dev', 'Tech', 'Admin']);
+  assert.deepEqual(actions['Priorité'].select.options.map((o) => o.name), ['P1', 'P2', 'P3']);
   const exemple = appels.find((a) => a.chemin === '/pages');
   assert.equal(exemple.corps.parent.data_source_id, 'ds1');
   assert.equal(exemple.corps.properties.Id.rich_text[0].text.content, 'exemple');
@@ -133,7 +141,7 @@ test('Notion : sept bases créées sous la page, reliées à Projets, puis une f
 test('Notion : les noms de propriétés sont ceux que lit le relais', () => {
   const source = readFileSync(join(RACINE, 'relais', 'src', 'notion.js'), 'utf8');
   const lus = new Set([...source.matchAll(/L\.(?:t|choix|nombre|date|relation)\((['"])(.+?)\1\)/g)].map((m) => m[2]));
-  const definis = new Set(BASES.flatMap((b) => Object.keys(b.proprietes('ds'))));
+  const definis = new Set(BASES.flatMap((b) => [...Object.keys(b.proprietes('ds')), ...Object.keys(b.liens ? b.liens('ds') : {}), ...(b.synchronisees || [])]));
   for (const nom of lus) assert.ok(definis.has(nom), `propriété « ${nom} » absente des bases créées`);
   for (const nom of ['Avancements', 'Encaissements', 'Synthèse', 'Titre', 'Changements', 'Revue', 'Indicateurs', 'Réf transaction', 'Mesure']) assert.ok(definis.has(nom), nom);
 });
@@ -146,6 +154,22 @@ test('Notion : bases déjà là retrouvées par leur titre, rien de recréé', a
   assert.equal(ids.NOTION_REVENUS, 'ds-de-db-5');
   assert.deepEqual(ids.creees, []);
   assert.equal(appels.filter((a) => a.methode === 'POST').length, 0);
+  // Une copie d'avant le 09/12/2026 reçoit Type, Priorité et Attend sur sa base Actions.
+  const ajouts = appels.filter((a) => a.methode === 'PATCH');
+  assert.deepEqual(ajouts.map((a) => a.chemin), ['/data_sources/ds-de-db-3']);
+  assert.deepEqual(Object.keys(ajouts[0].corps.properties), ['Type', 'Priorité', 'Attend']);
+  assert.equal(ajouts[0].corps.properties.Attend.relation.data_source_id, 'ds-de-db-3');
+});
+
+test('Notion : une base Actions déjà complète n’est pas modifiée ; une partie seulement manque, elle seule est ajoutée', async () => {
+  const enfants = BASES.map((b, i) => ({ type: 'child_database', id: 'db-' + i, child_database: { title: b.titre } }));
+  const complete = fauxNotion({ enfants, proprietes: { 'ds-de-db-3': { Type: {}, 'Priorité': {}, Attend: {}, 'Débloque': {} } } });
+  await preparerNotion({ cleNotion: 'secret', page: 'page-1', fetchImpl: complete.fetchImpl });
+  assert.equal(complete.appels.filter((a) => a.methode === 'PATCH').length, 0);
+  const partielle = fauxNotion({ enfants, proprietes: { 'ds-de-db-3': { Type: { select: { options: [{ name: 'Perso' }] } } } } });
+  await preparerNotion({ cleNotion: 'secret', page: 'page-1', fetchImpl: partielle.fetchImpl });
+  const ajout = partielle.appels.find((a) => a.methode === 'PATCH');
+  assert.deepEqual(Object.keys(ajout.corps.properties), ['Priorité', 'Attend']);
 });
 
 test('installation complète, relancée, puis recopiée par un autre compte', async () => {

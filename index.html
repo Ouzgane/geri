@@ -447,6 +447,110 @@ a.pl-titre:hover { text-decoration: underline; }
 .ad-notion { font-size: 13px; color: var(--hud-cyan2); }
 @media (max-width: 560px) { .ad-boite { padding: 14px 16px 18px; } .ad-titre { font-size: 20px; } }
 
+/* Vue « Backlog » de la page « Plan et actions » (09/12/2026) : carte projets × types, un bloc par
+   projet, fil des dépendances. Chrome calme ; le seul accent est le point cyan de ce qui est prêt. */
+.pa-legende i.bl-leg-prete { background: var(--hud-cyan); }
+.pa-legende i.bl-leg-attend { background: var(--hud-bg); border: 1.5px solid var(--hud-text2); box-sizing: border-box; }
+.pa-legende i.bl-leg-faite { background: var(--hud-muted); opacity: .6; }
+.bl { display: flex; flex-direction: column; gap: 20px; }
+.bl-resume { margin: 0 !important; font-size: 14px; color: var(--hud-text2); }
+.bl-resume b { color: var(--hud-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bl-carte-cadre { overflow-x: auto; border: 1px solid var(--hud-filet); border-radius: 14px; background: var(--hud-surface); }
+.bl-carte { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bl-carte .bl-col-nom { width: 236px; }
+.bl-carte .bl-col-somme { width: 84px; }
+.bl-carte th, .bl-carte td { padding: 4px; text-align: center; border-bottom: 1px solid var(--hud-filet); }
+.bl-carte thead th { padding: 10px 4px 6px; font-weight: 400; font-size: 12.5px; color: var(--hud-muted); }
+.bl-carte th[scope="row"], .bl-carte .bl-carte-coin { position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 16px; background: #071a2c; }
+.bl-carte tfoot th, .bl-carte tfoot td { border-bottom: 0; padding: 10px 4px 12px; color: var(--hud-muted); }
+.bl-carte tbody tr:last-child > * { border-bottom-color: var(--hud-filet2); }
+.bl-carte-somme { color: var(--hud-text2); }
+.bl-carte thead .bl-carte-somme { color: var(--hud-muted); }
+.bl-fort { color: #ffffff; font-weight: 500; }
+.bl-carte-b { appearance: none; min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit;
+  cursor: pointer; transition: background-color .15s, border-color .15s; }
+.bl-carte-b:hover { border-color: var(--hud-filet2); color: var(--hud-text); }
+.bl-carte-b[aria-pressed="true"] { border-color: rgba(77, 227, 255, .55); background: rgba(77, 227, 255, .12); color: #ffffff; }
+.bl-carte-b:focus-visible, .bl-ref:focus-visible, .bl-noeud:focus-visible, .bl-effacer:focus-visible { outline: 2px solid var(--hud-cyan); outline-offset: 2px; }
+.bl-carte-nom { display: inline-flex; align-items: center; gap: 8px; margin-left: -10px; color: var(--hud-text); font-size: 13.5px; white-space: nowrap; }
+.bl-case { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; max-width: 76px; color: var(--hud-text);
+  background: rgba(220, 246, 255, calc(.03 + var(--x, 0) * .14)); }
+.bl-case-p1 { font-family: var(--hud-mono); font-size: 11px; color: var(--hud-text2); }
+.bl-case-vide { color: var(--hud-muted); opacity: .5; }
+.bl-filtres { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.bl-puces { margin-bottom: 0; }
+.bl-seg { margin-left: 0; align-items: center; }
+.bl-seg-l { padding: 0 8px 0 10px; font-size: 12.5px; color: var(--hud-muted); }
+.bl-seg .hud-seg-b { padding: 7px 14px; }
+.bl-vue { margin: -6px 0 0 !important; font-size: 13px; color: var(--hud-text2); }
+.bl-effacer { appearance: none; padding: 0; border: 0; background: none; color: var(--hud-cyan2); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bl-projet { display: flex; flex-direction: column; gap: 16px; padding: 20px 20px 22px; border: 1px solid var(--hud-filet); border-radius: 14px; background: var(--hud-surface); }
+.bl-projet-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.bl-projet-nom { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 22px; }
+.bl-projet-compte { margin-left: auto; font-size: 12.5px; color: var(--hud-muted); font-variant-numeric: tabular-nums; }
+.bl-groupe { display: flex; flex-direction: column; gap: 8px; }
+.bl-groupe-tete { display: flex; align-items: baseline; gap: 10px; }
+.bl-groupe-titre { margin: 0; font-size: 13px; font-weight: 500; color: var(--hud-text2); }
+.bl-groupe-n { font-family: var(--hud-mono); font-size: 11px; color: var(--hud-muted); }
+.bl-items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.bl-item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--hud-filet); border-radius: 10px;
+  background: rgba(255, 255, 255, .02); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.bl-item.ad-cliquable:hover { border-color: var(--hud-filet2); background: rgba(220, 246, 255, .04); }
+.bl-item .ad-titre-bouton { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bl-item-bloquee { border-style: dashed; background: transparent; }
+.bl-item-bloquee .ad-titre-bouton { color: var(--hud-text2); }
+.bl-prio { padding-top: 2px; font-family: var(--hud-mono); font-size: 11.5px; color: var(--hud-muted); }
+.bl-p1 { color: #ffffff; font-weight: 600; }
+.bl-p2 { color: var(--hud-text2); }
+.bl-type { color: var(--hud-text2); }
+.bl-deps { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; font-size: 12.5px; color: var(--hud-muted); }
+.bl-dep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.bl-dep-attend .bl-dep-l { color: var(--hud-warn); }
+.bl-ref { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border: 1px solid var(--hud-filet2); border-radius: 6px; background: rgba(3, 14, 26, .5);
+  color: var(--hud-text); font: inherit; font-size: 12px; cursor: pointer; transition: border-color .15s; }
+.bl-ref:hover { border-color: rgba(77, 227, 255, .5); }
+.bl-ref-code { font-family: var(--hud-mono); font-size: 11px; }
+.bl-dep-fait { color: var(--hud-muted); }
+.bl-attend-mini { margin-top: 3px; font-size: 12px; color: var(--hud-warn); }
+.bl-fils { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--hud-filet); }
+.bl-fil-cadre { overflow-x: auto; padding: 2px 2px 4px; }
+.bl-fil { position: relative; }
+.bl-fil-traits { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.bl-trait { fill: none; stroke: rgba(155, 239, 255, .5); stroke-width: 1.5; }
+.bl-trait-fait { stroke: var(--hud-filet2); stroke-dasharray: 3 4; }
+.bl-pointe { fill: rgba(155, 239, 255, .7); }
+.bl-noeud { position: absolute; appearance: none; display: flex; flex-direction: column; justify-content: center; gap: 2px; box-sizing: border-box; padding: 0 10px;
+  border: 1px solid var(--hud-filet2); border-radius: 10px; background: rgba(3, 14, 26, .72); color: var(--hud-text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s, background-color .15s; }
+.bl-noeud:not([disabled]):hover { border-color: rgba(77, 227, 255, .5); background: rgba(12, 40, 66, .7); }
+.bl-noeud-prete { border-color: rgba(77, 227, 255, .38); }
+.bl-noeud-bloquee { border-style: dashed; }
+.bl-noeud-faite { border-color: var(--hud-filet); background: transparent; }
+.bl-noeud[disabled] { cursor: default; }
+.bl-noeud-haut { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bl-point { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.bl-noeud-prete .bl-point { background: var(--hud-cyan); }
+.bl-noeud-bloquee .bl-point { border: 1.5px solid var(--hud-text2); background: var(--hud-bg); }
+.bl-noeud-faite .bl-point { background: var(--hud-muted); opacity: .6; }
+.bl-noeud-ref { font-family: var(--hud-mono); font-size: 11.5px; color: var(--hud-text); }
+.bl-noeud-prio { font-family: var(--hud-mono); font-size: 10.5px; color: var(--hud-muted); }
+.bl-noeud-projet { font-size: 11.5px; color: var(--hud-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-noeud-t { padding-left: 18px; font-size: 12.5px; line-height: 1.35; color: var(--hud-text2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bl-noeud-prete .bl-noeud-t { color: #ffffff; }
+.bl-noeud-faite .bl-noeud-t { color: var(--hud-muted); text-decoration: line-through; }
+@media (max-width: 560px) {
+  .bl-item { grid-template-columns: 24px minmax(0, 1fr); }
+  .bl-item .pl-fait { grid-column: 2; justify-self: start; }
+  .bl-projet { padding: 14px 12px 16px; }
+  .bl-projet-nom { font-size: 19px; }
+  .bl-projet-compte { margin-left: 0; width: 100%; }
+  .bl-carte th[scope="row"], .bl-carte .bl-carte-coin { padding-left: 12px; }
+  .bl-carte .bl-col-nom { width: 136px; }
+  .bl-carte-nom { max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
+  .bl-item .ad-titre-bouton { -webkit-line-clamp: 3; }
+  .pa-seg-plus { display: none; }
+}
+
 @media (max-width: 760px) {
   .pa-ligne { grid-template-columns: 128px minmax(0, 1fr) 170px; column-gap: 12px; }
   .pa-ligne > .pa-col-nom { position: sticky; left: 0; z-index: 5; background: #071a2c; padding-right: 6px; }
@@ -941,9 +1045,10 @@ a.pl-titre:hover { text-decoration: underline; }
     <h2 class="hud-title pa-titre" id="plan-titre">Plan et actions à venir</h2>
     <p class="hud-lede pa-lede dash-skeleton" data-draw="plan-lede" data-source="fil">—</p>
     <div class="pa-barre">
-      <div class="hud-seg pa-seg" role="group" aria-label="Échelle de temps">
-        <button type="button" class="hud-seg-b" data-plan-vue="macro" aria-pressed="true">Macro · 13 semaines</button>
-        <button type="button" class="hud-seg-b" data-plan-vue="micro" aria-pressed="false">Micro · jour par jour</button>
+      <div class="hud-seg pa-seg" role="group" aria-label="Vue de la page">
+        <button type="button" class="hud-seg-b" data-plan-vue="macro" aria-pressed="true">Macro<span class="pa-seg-plus"> · 13 semaines</span></button>
+        <button type="button" class="hud-seg-b" data-plan-vue="micro" aria-pressed="false">Micro<span class="pa-seg-plus"> · jour par jour</span></button>
+        <button type="button" class="hud-seg-b" data-plan-vue="backlog" aria-pressed="false">Backlog<span class="pa-seg-plus"> · par projet</span></button>
       </div>
       <div class="pa-legende" data-plan-panel="macro">
         <span><i class="pa-leg-jalon"></i>Jalon daté</span>
@@ -955,10 +1060,16 @@ a.pl-titre:hover { text-decoration: underline; }
         <span><i class="pa-leg-jalon"></i>Jalon</span>
         <span><i style="--c: var(--hud-bad)"></i>En retard</span>
       </div>
+      <div class="pa-legende" data-plan-panel="backlog" hidden>
+        <span><i class="bl-leg-prete"></i>Prête, débloque la suite</span>
+        <span><i class="bl-leg-attend"></i>Attend une autre action</span>
+        <span><i class="bl-leg-faite"></i>Faite</span>
+      </div>
     </div>
     <div class="hud-panel pa-panneau" data-plan-panel="macro"><div class="pa-macro" data-draw="plan-macro" data-source="plan"></div></div>
     <div class="pa-panneau-micro" data-plan-panel="micro" hidden><div class="pa-fil" data-draw="plan-fil" data-source="fil"></div></div>
-    <p class="hud-note">Les actions viennent de la base Notion « Actions » (« Ta liste », mêmes références A1, A2…) ; les jalons, périodes et phases, de la base « Jalons », que le rapport du matin tient à partir du plan global de chaque fiche. Un jalon sans date reste dans la colonne « Sans date » tant que sa fiche ne lui en donne pas. Survole un jalon pour voir d’où il vient.</p>
+    <div class="pa-panneau-backlog" data-plan-panel="backlog" hidden><div class="bl" data-draw="plan-backlog" data-source="backlog"></div></div>
+    <p class="hud-note">Les actions viennent de la base Notion « Actions » (« Ta liste », mêmes références A1, A2…) ; les jalons, périodes et phases, de la base « Jalons », que le rapport du matin tient à partir du plan global de chaque fiche. Un jalon sans date reste dans la colonne « Sans date » tant que sa fiche ne lui en donne pas. Survole un jalon pour voir d’où il vient. Le backlog lit le type, la priorité et les dépendances (« Attend ») de chaque action dans la même base ; le rapport du matin les remplit pour les nouvelles actions, et une priorité que tu changes dans Notion est gardée.</p>
   </section>
 
   <section class="geri-hero" id="indicateurs" aria-label="Geri, les indicateurs et la conversation" data-page="tableau">
@@ -1214,6 +1325,7 @@ a.pl-titre:hover { text-decoration: underline; }
       <dt>Recommandation</dt><dd>Proposée par Claude à chaque rapport, à partir de l'activité constatée, du revenu et des blocages. « À arbitrer » signale un choix qui t'appartient.</dd>
       <dt>Décision</dt><dd>La tienne. Claude ne la modifie jamais ; dis-lui ce que tu décides et il l'enregistre.</dd>
       <dt>Plan et actions</dt><dd>La page « Plan et actions » (lien en haut) : en vue macro, une ligne par projet sur 13 semaines, avec ses périodes, ses jalons et ce qui reste sans date (base Notion « Jalons ») ; en vue micro, tes actions et les jalons jour par jour, du retard à « plus tard », puis les actions sans date.</dd>
+      <dt>Backlog</dt><dd>Troisième vue de la page « Plan et actions » : les actions de chaque projet par type (Stratégie, Commercial, Marketing, Dev, Tech, Admin), par priorité (P1 : cette semaine ou bloque un revenu ; P2 : ce mois ; P3 : quand il y a du temps) et par dépendance. « Attend A31 » : à faire après A31 ; « Débloque A6 » : l’inverse. Le fil des dépendances met un point cyan sur ce qui est prêt et débloque la suite. Tout vient des propriétés Type, Priorité et Attend de la base Notion « Actions » : corrige-les là, le rapport du matin ne les change plus.</dd>
       <dt>Détail d’une action</dt><dd>Un clic sur une action (ici ou sur la page « Plan et actions ») ouvre son détail : ce qu’il faut faire, lu dans sa page Notion (consignes, adresses, contexte), où la mener, l’échéance, d’où elle vient, le bouton « C’est fait » et le lien vers Notion. Un clic sur un jalon montre ses dates et sa source.</dd>
       <dt>Ta liste</dt><dd>Les actions qui attendent ta main, celle d'une session de projet ou d'un tiers, tirées des fiches et des rapports. Ordre : d'abord ce qui fait venir le revenu, puis les décisions, les obligations et les vérifications ; à impact égal, le plus en retard en premier. Chaque ligne dit où la mener. Tu peux aussi dire à Geri qu'une action est faite, avec sa référence (A1, A2…). Retard : jours passés depuis l'échéance. Retard cumulé : la somme de ces jours sur toutes tes actions. Le bouton « N actions pour toi » d’une fiche projet ouvre ta liste filtrée sur ce projet.</dd>
       <dt>Traction</dt><dd>L'indicateur clé de chaque projet (audience, ventes ou dossier), relevé chaque matin dans la base Notion « Mesures », avec sa cible quand le plan en fixe une. « À ce rythme » prolonge la tendance des relevés : ce n'est pas une prévision de revenu.</dd>
@@ -1263,18 +1375,19 @@ a.pl-titre:hover { text-decoration: underline; }
   </section>
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="pilotage.js?v=20261207c"></script>
+<script src="pilotage.js?v=20261209"></script>
 <script src="dash-shim.js?v=20261204"></script>
 <script src="app.js?v=20261207d"></script>
-<script src="detail.js?v=20261204"></script>
-<script src="tableau.js?v=20261207d"></script>
-<script src="plan.js?v=20261207"></script>
+<script src="detail.js?v=20261209"></script>
+<script src="tableau.js?v=20261209"></script>
+<script src="plan.js?v=20261209"></script>
+<script src="backlog.js?v=20261209"></script>
 <script src="config.js?v=20261207"></script>
 <script src="perso/site.js?v=20261122"></script>
 <script src="geri.js?v=20261117b"></script>
 <script src="voix.js?v=20261117b"></script>
 <script src="musique.js?v=20261117b"></script>
-<script src="assistant.js?v=20261207c"></script>
+<script src="assistant.js?v=20261209"></script>
 <script src="acces.js?v=20261207"></script>
 </body>
 </html>

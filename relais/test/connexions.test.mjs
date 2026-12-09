@@ -165,7 +165,8 @@ test('projets : mesures, actions, décisions et revenus servis ; une base illisi
   await avecFetch((url) => {
     if (url.includes('/projets-1/')) return repJson({ results: [pg('p1', { Projet: { title: t('KitVital') }, Id: { rich_text: t('KitVital') }, 'Indicateur clé': { rich_text: t('Visites 30 j') }, 'Cible indicateur': { number: 5000 } })] });
     if (url.includes('/mesures-1/')) return repJson({ results: [pg('m1', { Date: { date: { start: '2026-11-15' } }, 'Projet id': { rich_text: t('kitvital') }, Indicateur: { rich_text: t('Visites 30 j') }, Valeur: { number: 69 }, 'Étape entonnoir': { select: { name: 'Audience' } }, Source: { select: { name: 'Plausible' } } }), pg('m2', { Date: { date: null } })] });
-    if (url.includes('/actions-1/')) return repJson({ results: [pg('a1', { Action: { title: t('Dépôt légal') }, 'Projet id': { rich_text: t('kitvital') }, Qui: { select: { name: 'Toi' } }, Impact: { select: { name: 'Obligation' } }, Statut: { select: { name: 'À faire' } }, 'Échéance': { date: { start: '2026-11-12' } } })] });
+    if (url.includes('/actions-1/')) return repJson({ results: [pg('a1', { Action: { title: t('Dépôt légal') }, 'Projet id': { rich_text: t('kitvital') }, Qui: { select: { name: 'Toi' } }, Impact: { select: { name: 'Obligation' } }, Statut: { select: { name: 'À faire' } }, 'Échéance': { date: { start: '2026-11-12' } },
+      Type: { select: { name: 'Admin' } }, 'Priorité': { select: { name: 'P1' } }, Attend: { relation: [{ id: 'a0' }] }, 'Débloque': { relation: [] } })] });
     if (url.includes('/decisions-1/')) return repJson({ message: 'Could not find' }, 404);
     if (url.includes('/revenus-1/')) return repJson({ results: [pg('r1', { 'Libellé': { title: t('Vente') }, Date: { date: { start: '2026-11-16' } }, 'Montant (€)': { number: 9.9 }, 'Projet id': { rich_text: t('kitvital') }, Source: { select: { name: 'Payhip (automatique)' } }, 'Réf transaction': { rich_text: t('payhip:X') } })] });
     return repJson({ results: [] });
@@ -178,6 +179,11 @@ test('projets : mesures, actions, décisions et revenus servis ; une base illisi
     assert.deepEqual(j.mesures, [{ date: '2026-11-15', projet_id: 'kitvital', indicateur: 'Visites 30 j', valeur: 69, etape: 'Audience', source: 'Plausible', note: '' }]);
     assert.equal(j.actions[0].titre, 'Dépôt légal');
     assert.equal(j.actions[0].echeance, '2026-11-12');
+    // Backlog (09/12/2026) : type, priorité, dépendances.
+    assert.equal(j.actions[0].typologie, 'Admin');
+    assert.equal(j.actions[0].priorite, 'P1');
+    assert.deepEqual(j.actions[0].attend, ['a0']);
+    assert.deepEqual(j.actions[0].debloque, []);
     assert.deepEqual(j.decisions, []);
     assert.equal(j.revenus[0].montant, 9.9);
     assert.equal(j.revenus[0].ref, 'payhip:X');

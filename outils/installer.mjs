@@ -107,12 +107,28 @@ export async function preparerNotion({ cleNotion, page, connus = {}, fetchImpl =
 
   const ids = {};
   const creees = [];
+  // Propriétés ajoutées depuis la première version d'une base (base.ajouts) : seules celles qui
+  // manquent sont créées, sans toucher à celles que la personne a déjà (options, couleurs).
+  const completer = async (base, ds) => {
+    if (!base.ajouts || !base.ajouts.length) return;
+    try {
+      const actuelles = (await appel(`/data_sources/${ds}`)).properties || {};
+      const voulues = { ...base.proprietes(ids.NOTION_SOURCE), ...(base.liens ? base.liens(ds) : {}) };
+      const manquantes = Object.fromEntries(base.ajouts.filter((n) => !(n in actuelles) && voulues[n]).map((n) => [n, voulues[n]]));
+      if (!Object.keys(manquantes).length) return;
+      await appel(`/data_sources/${ds}`, 'PATCH', { properties: manquantes });
+      journal(`Base « ${base.titre} » : ${Object.keys(manquantes).join(', ')} ajoutés.`);
+    } catch (e) {
+      // Sans ces propriétés, le site marche encore : la vue Backlog range tout sous « Non classé ».
+      journal(`Base « ${base.titre} » : propriétés nouvelles non ajoutées (${e.message}). Ajoute-les à la main : ${base.ajouts.join(', ')}.`);
+    }
+  };
   for (const base of BASES) {
-    if (connus[base.cle]) { ids[base.cle] = connus[base.cle]; continue; }
+    if (connus[base.cle]) { ids[base.cle] = connus[base.cle]; await completer(base, connus[base.cle]); continue; }
     if (enfants.has(base.titre)) {
       const db = await appel(`/databases/${enfants.get(base.titre)}`);
       const ds = (db.data_sources || [])[0];
-      if (ds && ds.id) { ids[base.cle] = ds.id; journal(`Base « ${base.titre} » retrouvée.`); continue; }
+      if (ds && ds.id) { ids[base.cle] = ds.id; journal(`Base « ${base.titre} » retrouvée.`); await completer(base, ds.id); continue; }
     }
     if (base.cle !== 'NOTION_SOURCE' && !ids.NOTION_SOURCE) throw new Error('La base Projets manque : impossible de relier les autres bases.');
     let db = await appel('/databases', 'POST', {
@@ -123,6 +139,8 @@ export async function preparerNotion({ cleNotion, page, connus = {}, fetchImpl =
     });
     if (!(db.data_sources || [])[0]) db = await appel(`/databases/${db.id}`);
     ids[base.cle] = db.data_sources[0].id;
+    // Relations vers la base elle-même (Actions : Attend, et Débloque en retour), une fois son identifiant connu.
+    if (base.liens) await appel(`/data_sources/${ids[base.cle]}`, 'PATCH', { properties: base.liens(ids[base.cle]) });
     creees.push(base.titre);
     journal(`Base « ${base.titre} » créée.`);
   }

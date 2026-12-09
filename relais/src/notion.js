@@ -253,6 +253,9 @@ export async function lireActions(env) {
       qui: L.choix('Qui'), impact: L.choix('Impact'), statut: L.choix('Statut'),
       echeance: L.date('Échéance'), ouverte: L.date('Ouverte le'), faite: L.date('Faite le'),
       ou: L.t('Où la mener'), source: L.t('Source'),
+      // Backlog (09/12/2026) : type de tâche (« typologie », pour ne pas le confondre avec le type d'une ligne
+      // du plan, action ou jalon), priorité et dépendances (Attend ; Débloque en est l'inverse).
+      typologie: L.choix('Type'), priorite: L.choix('Priorité'), attend: L.relation('Attend'), debloque: L.relation('Débloque'),
     };
   }).filter((a) => a.titre);
 }
@@ -367,6 +370,7 @@ export async function lireDetailAction(env, id) {
     qui: L.choix('Qui'), impact: L.choix('Impact'), statut: L.choix('Statut'),
     echeance: L.date('Échéance'), ouverte: L.date('Ouverte le'), faite: L.date('Faite le'),
     ou: L.t('Où la mener'), ou_riche: riche('Où la mener'), source: L.t('Source'), source_riche: riche('Source'),
+    typologie: L.choix('Type'), priorite: L.choix('Priorité'), attend: L.relation('Attend'), debloque: L.relation('Débloque'),
     blocs,
   };
 }

@@ -90,6 +90,9 @@ function ouvrirDetail(item) {
     puces.push(imp);
     if (item.ref) puces.push(el('span', 'pa-ref', item.ref));
     if (item.qui && item.qui !== 'Toi') puces.push(el('span', 'hud-chip', item.qui));
+    // Priorité et type (vue Backlog, 09/12/2026).
+    const bl = window.BL && BL.infos(item.id);
+    if (bl && (bl.priorite || bl.typologie)) puces.push(el('span', 'bl-type', [bl.priorite, bl.typologie].filter(Boolean).join(' · ')));
   }
   meta.replaceChildren(...puces);
   document.getElementById('ad-titre').textContent = estJalon && item.moment === 'fin' ? 'Fin : ' + item.titre : item.titre;
@@ -109,6 +112,22 @@ function ouvrirDetail(item) {
   const blocs = [quand];
   let consignes = null, ou = null;
   if (!estJalon) {
+    // Ce que l'action attend et ce qu'elle débloque (base Actions : Attend / Débloque).
+    const bl = window.BL && BL.infos(item.id);
+    if (bl && (bl.attend.length || bl.debloque.length)) {
+      const deps = el('div', 'bl-deps');
+      if (bl.attend.length) {
+        const a = el('span', 'bl-dep' + (bl.bloquee ? ' bl-dep-attend' : ''));
+        a.append(el('span', 'bl-dep-l', bl.bloquee ? 'Attend' : 'Attendait'), ...bl.attend.map((x) => blRef(x, bl.projet_id)));
+        deps.append(a);
+      }
+      if (bl.debloque.length) {
+        const d2 = el('span', 'bl-dep');
+        d2.append(el('span', 'bl-dep-l', 'Débloque'), ...bl.debloque.map((x) => blRef(x, bl.projet_id)));
+        deps.append(d2);
+      }
+      blocs.push(adSection('Dépendances', deps));
+    }
     if (item.ou) { ou = el('p', 'ad-ou', item.ou); blocs.push(adSection('Où la mener', ou)); }
     consignes = el('div', 'ad-consignes');
     consignes.append(el('p', 'ad-attente', 'Lecture du détail dans Notion…'));

@@ -633,8 +633,174 @@
     };
   }
 
+  // ── Backlog (09/12/2026) : type, priorité et dépendances des actions, projet par projet ─────────
+  // Base Actions : Type (six valeurs, servi sous le nom « typologie » : « type » distingue déjà une
+  // action d'un jalon dans le plan), Priorité (P1, P2, P3) et Attend (actions à faire avant celle-ci ;
+  // Débloque, dans Notion, en est l'inverse). Une action attend encore tant qu'une de celles qu'elle
+  // attend est « À faire » ; une action attendue déjà faite (lue sur 14 jours) compte comme levée, une
+  // action attendue introuvable (faite il y a plus longtemps, abandonnée) n'est plus montrée.
+  const TYPES = ['Stratégie', 'Commercial', 'Marketing', 'Dev', 'Tech', 'Admin'];
+  const PRIORITES = ['P1', 'P2', 'P3'];
+  const rangPrio = (p) => { const i = PRIORITES.indexOf(p); return i < 0 ? 3 : i; };
+  const cleId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
+  const numRef = (r) => Number(String(r || '').replace(/\D/g, '')) || 1e9;
+
+  function backlog(actions, projets, { jour = aujourdhui() } = {}) {
+    const nom = nomDe(projets);
+    const fiches = new Map((projets || []).map((p) => [p.id, p]));
+    const l = liste(actions, projets, { jour });
+    const connues = new Map((actions || []).filter((a) => a && a.id).map((a) => [cleId(a.id), a]));
+    const ouvertes = new Map(l.filter((a) => a.id).map((a) => [cleId(a.id), a]));
+    const resumeDe = (a, faite) => ({ id: a.id, ref: faite ? null : a.ref, titre: a.titre, projet_id: a.projet_id || 'pilotage', projet_nom: nom(a.projet_id || 'pilotage'), faite, le: faite ? a.faite || null : null });
+    const items = l.map((a) => {
+      const vus = new Set();
+      const attend = [];
+      for (const id of Array.isArray(a.attend) ? a.attend : []) {
+        const k = cleId(id);
+        if (!k || vus.has(k) || k === cleId(a.id)) continue;
+        vus.add(k);
+        const o = ouvertes.get(k), c = connues.get(k);
+        if (o) attend.push(resumeDe(o, false));
+        else if (c && c.statut === 'Fait') attend.push(resumeDe(c, true));
+      }
+      attend.sort((x, y) => Number(x.faite) - Number(y.faite) || numRef(x.ref) - numRef(y.ref));
+      return {
+        ...a,
+        projet_id: a.projet_id || 'pilotage',
+        projet_nom: nom(a.projet_id || 'pilotage'),
+        typologie: TYPES.includes(a.typologie) ? a.typologie : null,
+        priorite: PRIORITES.includes(a.priorite) ? a.priorite : null,
+        attend,
+        bloquee: attend.some((x) => !x.faite),
+        debloque: [],
+      };
+    });
+    const parCle = new Map(items.filter((a) => a.id).map((a) => [cleId(a.id), a]));
+    for (const b of items) for (const x of b.attend) if (!x.faite && parCle.has(cleId(x.id))) parCle.get(cleId(x.id)).debloque.push(resumeDe(b, false));
+    for (const a of items) a.debloque.sort((x, y) => numRef(x.ref) - numRef(y.ref));
+    const ordre = (x, y) => rangPrio(x.priorite) - rangPrio(y.priorite) || Number(x.bloquee) - Number(y.bloquee) || y.retard - x.retard
+      || (x.dans ?? 1e9) - (y.dans ?? 1e9) || y.debloque.length - x.debloque.length || (IMPACT[x.impact] ?? 4) - (IMPACT[y.impact] ?? 4) || numRef(x.ref) - numRef(y.ref);
+
+    // Fils des dépendances : composantes reliées par « Attend » (actions ouvertes, et celles déjà faites
+    // qu'une action ouverte attendait). Profondeur : 0 pour une action qui n'attend rien, sinon un de plus
+    // que la plus profonde de celles qu'elle attend.
+    const noeuds = new Map();
+    const voisins = new Map();
+    const relier = (u, v) => { for (const [p, q] of [[u, v], [v, u]]) { if (!voisins.has(p)) voisins.set(p, new Set()); voisins.get(p).add(q); } };
+    const aretes = [];
+    for (const a of items) {
+      const k = cleId(a.id);
+      if (!a.attend.length) continue;
+      noeuds.set(k, a);
+      for (const x of a.attend) {
+        const kx = cleId(x.id);
+        if (!noeuds.has(kx)) noeuds.set(kx, parCle.get(kx) || { ...x, etat_fait: true });
+        relier(kx, k);
+        aretes.push({ de: kx, vers: k });
+      }
+    }
+    const profondeur = new Map();
+    const prof = (k, pile = new Set()) => {
+      if (profondeur.has(k)) return profondeur.get(k);
+      if (pile.has(k)) return 0; // boucle dans Notion : on la coupe ici
+      pile.add(k);
+      const n = noeuds.get(k);
+      const avant = n && Array.isArray(n.attend) && !n.etat_fait ? n.attend.map((x) => cleId(x.id)).filter((x) => noeuds.has(x)) : [];
+      const d = avant.length ? 1 + Math.max(...avant.map((x) => prof(x, pile))) : 0;
+      pile.delete(k);
+      profondeur.set(k, d);
+      return d;
+    };
+    const chaines = [];
+    const vu = new Set();
+    for (const k of noeuds.keys()) {
+      if (vu.has(k)) continue;
+      const comp = [];
+      const file = [k];
+      vu.add(k);
+      while (file.length) {
+        const u = file.shift();
+        comp.push(u);
+        for (const v of voisins.get(u) || []) if (!vu.has(v)) { vu.add(v); file.push(v); }
+      }
+      const ns = comp.map((c) => {
+        const n = noeuds.get(c);
+        const fait = !!n.etat_fait || n.faite === true;
+        return { id: n.id, ref: fait ? null : n.ref, titre: n.titre, projet_id: n.projet_id || 'pilotage', projet_nom: n.projet_nom || nom(n.projet_id || 'pilotage'),
+          priorite: fait ? null : n.priorite || null, etat: fait ? 'faite' : n.bloquee ? 'bloquee' : 'prete', profondeur: prof(c), cle: c };
+      });
+      ns.sort((x, y) => x.profondeur - y.profondeur || rangPrio(x.priorite) - rangPrio(y.priorite) || numRef(x.ref) - numRef(y.ref));
+      const rangs = new Map();
+      for (const n of ns) { n.rang = rangs.get(n.profondeur) || 0; rangs.set(n.profondeur, n.rang + 1); }
+      const dans = new Set(comp);
+      chaines.push({
+        noeuds: ns,
+        aretes: aretes.filter((e) => dans.has(e.de) && dans.has(e.vers)).map((e) => ({ de: e.de, vers: e.vers })),
+        colonnes: Math.max(...ns.map((n) => n.profondeur)) + 1,
+        lignes: Math.max(...[...rangs.values()]),
+        projets: [...new Set(ns.map((n) => n.projet_id))],
+      });
+    }
+    chaines.sort((a, b) => b.noeuds.length - a.noeuds.length || numRef(a.noeuds[0].ref) - numRef(b.noeuds[0].ref));
+
+    // Un bloc par projet.
+    const groupes = new Map();
+    for (const a of items) {
+      if (!groupes.has(a.projet_id)) groupes.set(a.projet_id, []);
+      groupes.get(a.projet_id).push(a);
+    }
+    const blocs = [...groupes.entries()].map(([id, xs]) => {
+      xs.sort(ordre);
+      const f = fiches.get(id) || {};
+      const par_type = {};
+      for (const t of [...TYPES, '']) par_type[t] = { n: 0, p1: 0 };
+      for (const a of xs) { const t = par_type[a.typologie || '']; t.n++; if (a.priorite === 'P1') t.p1++; }
+      return {
+        id, nom: nom(id), decision: f.decision || null, statut: f.statut || null,
+        total: xs.length,
+        p1: xs.filter((a) => a.priorite === 'P1').length,
+        bloquees: xs.filter((a) => a.bloquee).length,
+        en_retard: xs.filter((a) => a.retard > 0).length,
+        par_type,
+        actions: xs,
+        chaines: chaines.filter((c) => c.projets.includes(id)),
+      };
+    });
+    blocs.sort((a, b) => Number(a.id === 'pilotage') - Number(b.id === 'pilotage') || b.p1 - a.p1 || b.total - a.total || String(a.nom).localeCompare(String(b.nom)));
+    const nonClassees = items.filter((a) => !a.typologie).length;
+    return {
+      jour,
+      types: nonClassees ? [...TYPES, ''] : TYPES.slice(),
+      priorites: PRIORITES.slice(),
+      projets: blocs,
+      chaines,
+      resume: {
+        total: items.length,
+        projets: blocs.length,
+        p1: items.filter((a) => a.priorite === 'P1').length,
+        bloquees: items.filter((a) => a.bloquee).length,
+        debloquantes: items.filter((a) => a.debloque.length).length,
+        non_classees: nonClassees,
+        sans_priorite: items.filter((a) => !a.priorite).length,
+        entre_projets: aretes.filter((e) => { const a = noeuds.get(e.de), b = noeuds.get(e.vers); return a && b && (a.projet_id || 'pilotage') !== (b.projet_id || 'pilotage'); }).length,
+      },
+    };
+  }
+
+  // Filtres de la vue Backlog : type ('' = tous, '-' = non classé), priorité ('' = toutes, '-' = sans),
+  // projet, actions bloquées seulement. Les blocs vides disparaissent ; les comptes restent ceux du filtre.
+  function filtrerBacklog(b, { type = '', priorite = '', projet = '', bloquees = false } = {}) {
+    const garde = (a) => (!type || (type === '-' ? !a.typologie : a.typologie === type))
+      && (!priorite || (priorite === '-' ? !a.priorite : a.priorite === priorite))
+      && (!bloquees || a.bloquee);
+    return (b.projets || []).filter((p) => !projet || p.id === projet).map((p) => {
+      const actions = p.actions.filter(garde);
+      return { ...p, actions, affichees: actions.length };
+    }).filter((p) => p.actions.length);
+  }
+
   const api = { aujourdhui, jours, ajouterJours, liste, faites, resumeListe, traction, gouvernance, simuler, sources, fusionnerRevenus, alertesNouvelles, ouvert, enAttente,
-    audience, variation, jourCourt, moisLong, plan, fil, lundi,
+    audience, variation, jourCourt, moisLong, plan, fil, lundi, backlog, filtrerBacklog, TYPES, PRIORITES,
     etatRevenu, montantRevenu, achatDuPorteur, syntheseRevenus,
     plat, jourAlerte, enteteAlerte, reperesProjets, projetsDeLigne, sansNomEnTete, lignesBriefing, compterProjets, garderProjet, trierAlertes, filtrerListe, facettesListe };
   racine.PILOTAGE_CALCULS = api;
