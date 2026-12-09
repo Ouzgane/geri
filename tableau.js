@@ -426,7 +426,11 @@ dash.draw('ma-liste', (n) => {
     if (a.qui && a.qui !== 'Toi') m.append(el('span', 'hud-chip', a.qui));
     const q = quand(a);
     if (q) m.append(el('span', 'pl-quand' + (a.retard > 0 ? ' pl-quand-retard' : ''), q));
+    // Priorité et dépendances (vue Backlog de la page « Plan et actions », 09/12/2026).
+    const bl = window.BL && BL.infos(a.id);
+    if (bl && bl.priorite) m.append(el('span', 'bl-type', bl.priorite));
     corps.append(titre, m);
+    if (bl && bl.bloquee) corps.append(el('div', 'bl-attend-mini', 'Attend ' + bl.attend.filter((x) => !x.faite).map((x) => x.ref + (x.projet_id !== bl.projet_id ? ` (${x.projet_nom})` : '')).join(', ')));
     if (a.ou) { const ou = el('div', 'pl-ou'); ou.append(el('span', 'pl-l-texte', 'Où : ' + a.ou)); corps.append(ou); }
     rendreCliquable(li, a);
     const b = el('button', 'pl-fait', 'C’est fait');

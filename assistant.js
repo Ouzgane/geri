@@ -133,7 +133,26 @@
         if (s.revue) L.push('', 'REVUE DE LA SEMAINE', court(s.revue, 1500));
       }
       L.push('', `TA LISTE (actions à faire ; ${r.toi} attendent l’utilisateur, ${r.en_retard} en retard, retard cumulé ${r.retard_cumule} jours)`);
-      l.slice(0, 40).forEach((a) => L.push(`- ${a.ref} · ${a.projet_nom} · ${a.qui || '?'} · ${a.impact || '?'} · ${court(a.titre, 160)}${a.echeance ? ' · échéance ' + a.echeance : ''}${a.retard ? ` · ${a.retard} j de retard` : ''}${a.ouverte ? ' · ouverte le ' + a.ouverte : ''}${a.ou ? ' · où : ' + court(a.ou, 120) : ''}`));
+      // Backlog (09/12/2026) : priorité, type et dépendances de chaque action (base Actions).
+      const bk = PC.backlog ? PC.backlog(p.actions || [], projets) : null;
+      const infos = new Map(bk ? bk.projets.flatMap((x) => x.actions).map((a) => [a.ref, a]) : []);
+      const deps = (a) => {
+        const b = infos.get(a.ref);
+        if (!b) return '';
+        const att = b.attend.filter((x) => !x.faite).map((x) => x.ref);
+        return `${b.priorite ? ' · ' + b.priorite : ''}${b.typologie ? ' · ' + b.typologie : ''}${att.length ? ' · attend ' + att.join(', ') : ''}${b.debloque.length ? ' · débloque ' + b.debloque.map((x) => x.ref).join(', ') : ''}`;
+      };
+      l.slice(0, 40).forEach((a) => L.push(`- ${a.ref} · ${a.projet_nom} · ${a.qui || '?'} · ${a.impact || '?'}${deps(a)} · ${court(a.titre, 160)}${a.echeance ? ' · échéance ' + a.echeance : ''}${a.retard ? ` · ${a.retard} j de retard` : ''}${a.ouverte ? ' · ouverte le ' + a.ouverte : ''}${a.ou ? ' · où : ' + court(a.ou, 120) : ''}`));
+      if (bk && bk.resume.total) {
+        const r2 = bk.resume;
+        L.push('', `BACKLOG (page « Plan et actions », vue Backlog : ${r2.total} actions, ${r2.p1} en P1, ${r2.bloquees} qui attendent une autre action ; P1 = cette semaine ou bloque un revenu, P2 = ce mois, P3 = quand il y a du temps)`);
+        bk.projets.forEach((x) => {
+          const types = bk.types.filter((t) => x.par_type[t].n).map((t) => `${t || 'sans type'} ${x.par_type[t].n}`).join(', ');
+          const p1 = x.actions.filter((a) => a.priorite === 'P1').map((a) => a.ref);
+          const att = x.actions.filter((a) => a.bloquee).map((a) => `${a.ref} attend ${a.attend.filter((y) => !y.faite).map((y) => y.ref + (y.projet_id !== x.id ? ' (' + y.projet_nom + ')' : '')).join(', ')}`);
+          L.push(`- ${x.nom} : ${x.total} actions (${types})${p1.length ? ' ; P1 : ' + p1.join(', ') : ''}${att.length ? ' ; ' + att.join(' ; ') : ''}`);
+        });
+      }
       const faites = PC.faites(p.actions || [], projets).slice(0, 8);
       if (faites.length) L.push('Fait récemment : ' + faites.map((a) => `${court(a.titre, 80)} (${a.projet_nom}, ${a.faite})`).join(' ; '));
       L.push('', 'TRACTION (relevés datés de la base Mesures)');

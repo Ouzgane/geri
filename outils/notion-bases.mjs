@@ -86,7 +86,7 @@ export const BASES = [
   {
     cle: 'NOTION_ACTIONS',
     titre: 'Actions',
-    description: 'Ta liste : ce qui attend ta main ou celle d\'un tiers, projet par projet, avec l\'espace où le mener. « C\'est fait » sur le site la coche ici.',
+    description: 'Ta liste : ce qui attend ta main ou celle d\'un tiers, projet par projet, avec l\'espace où le mener. « C\'est fait » sur le site la coche ici. Type (Stratégie, Commercial, Marketing, Dev, Tech, Admin), Priorité (P1 cette semaine ou bloque un revenu, P2 ce mois, P3 quand il y a du temps) et Attend (les actions à faire avant celle-ci ; Débloque en est l\'inverse) nourrissent la vue « Backlog » du site.',
     proprietes: (projets) => ({
       Action: { title: {} },
       Projet: lien(projets),
@@ -99,7 +99,17 @@ export const BASES = [
       'Faite le': date,
       'Où la mener': texte,
       Source: texte,
+      // Backlog (09/12/2026) : la vue « Backlog » de la page « Plan et actions ».
+      Type: choix(['Stratégie', 'purple'], ['Commercial', 'green'], ['Marketing', 'pink'], ['Dev', 'blue'], ['Tech', 'gray'], ['Admin', 'brown']),
+      'Priorité': choix(['P1', 'red'], ['P2', 'yellow'], ['P3', 'gray']),
     }),
+    // Propriétés qui pointent vers la base elle-même : ajoutées une fois la base créée (son identifiant
+    // n'existe pas avant). « Débloque » est créée par Notion avec « Attend », dont elle est l'inverse.
+    liens: (soi) => ({ Attend: { relation: { data_source_id: soi, type: 'dual_property', dual_property: { synced_property_name: 'Débloque' } } } }),
+    synchronisees: ['Débloque'],
+    // Ajoutées après les premières installations : une copie déjà installée les reçoit en relançant
+    // le workflow « Installer GERI » (seules celles qui manquent sont ajoutées).
+    ajouts: ['Type', 'Priorité', 'Attend'],
   },
   {
     cle: 'NOTION_DECISIONS',

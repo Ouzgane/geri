@@ -1,6 +1,6 @@
 // Page « Plan et actions à venir » (ajoutée le 04/12/2026) : navigation entre les deux pages du site,
 // vue macro (une ligne par projet sur 13 semaines, base Jalons) et vue micro (le fil des actions et des
-// jalons, du retard à « plus tard »). Les calculs sont dans pilotage.js (PC.plan et PC.fil) ; ce fichier
+// jalons, du retard à « plus tard ») ; la vue « Backlog » (09/12/2026) est dessinée par backlog.js. Les calculs sont dans pilotage.js (PC.plan et PC.fil) ; ce fichier
 // ne fait que dessiner, avec les outils de app.js (el, C, statut, cocherAction…).
 
 dash.calc('plan', { title: 'Plan daté', description: 'Une ligne par projet sur 13 semaines : périodes, jalons, phases en cours et jalons sans date (base Jalons).', inputs: ['projets', 'jalons', 'actions'], fn: (p, j, a) => [PC.plan(p, j, a)] });
@@ -22,7 +22,7 @@ const PA = {
     return PA.ctx.measureText(String(texte)).width;
   },
 };
-PP.planVue = (() => { try { return localStorage.getItem('pilotage.planVue') === 'micro' ? 'micro' : 'macro'; } catch (e) { return 'macro'; } })();
+PP.planVue = (() => { try { const v = localStorage.getItem('pilotage.planVue'); return v === 'micro' || v === 'backlog' ? v : 'macro'; } catch (e) { return 'macro'; } })();
 PP.planFiltre = '';
 
 // Une couleur par projet : couleurProjet (app.js), la même sur tout le site.
@@ -40,12 +40,13 @@ function montrerPage() {
 }
 window.addEventListener('hashchange', montrerPage);
 
-// ---------- Macro ou micro ----------
+// ---------- Macro, micro ou backlog (vue « Backlog » ajoutée le 09/12/2026 : backlog.js) ----------
 function appliquerVuePlan() {
   document.querySelectorAll('[data-plan-vue]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-plan-vue') === PP.planVue)));
   document.querySelectorAll('[data-plan-panel]').forEach((n) => { n.hidden = n.getAttribute('data-plan-panel') !== PP.planVue; });
   dash.draw('plan-macro');
   dash.draw('plan-fil');
+  dash.draw('plan-backlog');
 }
 function choisirVuePlan(vue, filtre) {
   PP.planVue = vue;
@@ -310,7 +311,11 @@ function ligneAction(a, cle) {
   meta.append(nom, imp);
   if (a.qui && a.qui !== 'Toi') meta.append(el('span', 'hud-chip', a.qui));
   if (a.ref) meta.append(el('span', 'pa-ref', a.ref));
+  // Priorité, type et dépendances (vue Backlog).
+  const bl = window.BL && BL.infos(a.id);
+  if (bl && (bl.priorite || bl.typologie)) meta.append(el('span', 'bl-type', [bl.priorite, bl.typologie].filter(Boolean).join(' · ')));
   corps.append(titreOuvrant(a), meta);
+  if (bl && bl.bloquee) corps.append(el('div', 'bl-attend-mini', 'Attend ' + bl.attend.filter((x) => !x.faite).map((x) => `${x.ref} (${PA.court(x.titre, 40)}${x.projet_id !== bl.projet_id ? ', ' + x.projet_nom : ''})`).join(', ')));
   if (a.ou) corps.append(el('div', 'pl-ou', 'Où : ' + a.ou));
   li.append(corps);
   rendreCliquable(li, a);

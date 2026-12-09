@@ -23,7 +23,7 @@ Le site lit Notion en direct, par le relais de Geri (`GET /projets`, jeton requi
 - Base **Projets** : décision, statut et objectif toujours repris ; les autres champs dès que la fiche a été modifiée après la publication de la copie chiffrée. Un projet créé dans Notion apparaît aussitôt. Une fiche se reconnaît d'abord à son Id, puis à son nom : renommée dans Notion, elle garde sa ligne sous son nouveau nom (avant le 07/12/2026, « Vidéos IA » devenue « Scene Comet » et « Super-app » devenue « Irsal » apparaissaient deux fois).
 - Base **Rapports du matin** : briefing du jour (titre, synthèse, arbitrages, alertes), ce qui a changé depuis la veille, revue du dimanche, indicateurs du pilotage, avancement de chaque projet jour après jour et journal des encaissements.
 - Base **Mesures** : relevés datés de l'indicateur clé et de l'entonnoir de chaque projet (audience, intention, vente, dossier). Écrite chaque matin par le relais (Plausible) et par le rapport du matin.
-- Base **Actions** : « Ta liste », ce qui attend ta main ou celle d'un tiers, avec l'espace du projet où le mener. « C'est fait » sur le site la coche ici.
+- Base **Actions** : « Ta liste », ce qui attend ta main ou celle d'un tiers, avec l'espace du projet où le mener. « C'est fait » sur le site la coche ici. Depuis le 09/12/2026, chaque action a aussi un Type, une Priorité et ses dépendances (Attend / Débloque), montrés par la vue « Backlog ».
 - Base **Décisions** : journal de tes décisions (choix, raison, résultat attendu, date de revue). Geri y écrit chaque décision que tu confirmes.
 - Base **Revenus** : les ventes Payhip y arrivent seules ; le site les ajoute au journal des encaissements du rapport, sans doublon. Son État sépare l'encaissé (« Encaissé », « Remboursé » en négatif) du gagné pas encore versé (« Gagné (non versé) », par exemple une commission Amazon avant paiement) : deux chiffres, jamais additionnés (voir « Page Tableau plus lisible »).
 - Base **Jalons** : le plan daté de chaque projet (jalons, périodes, phases en cours, ce qui n'est pas encore daté), affiché sur la page « Plan et actions ». Tenue chaque matin par le rapport à partir du plan global des fiches.
@@ -94,6 +94,19 @@ Deuxième page du site, ouverte par le lien « Plan et actions » en haut (adres
 - **Détail d'une action** : un clic sur une action (page « Plan et actions » ou « Ta liste ») ouvre un panneau avec ce qu'il faut faire, lu dans sa page Notion à l'ouverture (consignes, adresses, contexte ; `GET /action?id=` du relais, seulement pour une page de la base Actions), où la mener, l'échéance, d'où elle vient, « C'est fait » et le lien vers Notion. Un clic sur un jalon montre ses dates, sa note et sa source. Code : `detail.js`.
 - Calculs : `PC.plan` et `PC.fil` dans `pilotage.js` (testés dans `outils/pilotage.test.mjs`) ; dessin : `plan.js`. La vue choisie (macro ou micro) est gardée dans le navigateur.
 - Une copie de GERI installée avant le 04/12/2026 obtient la base Jalons en relançant le workflow « Installer GERI ».
+
+## Backlog par projet (9 décembre 2026)
+
+Troisième vue de la page « Plan et actions » (« Backlog · par projet », à côté de Macro et Micro), demandée par le porteur le 09/12 : le backlog de chaque projet avec le type de tâche, la priorité et les dépendances.
+
+- **Données** : trois propriétés de la base Notion **Actions**, ajoutées le 09/12. **Type** : Stratégie (décider, fixer un cap), Commercial (vendre, prospecter, financer), Marketing (audience, réseaux, référencement, presse), Dev (code et pull requests), Tech (serveurs, comptes, réglages d'outils), Admin (juridique, compta, banque, formalités). **Priorité** : P1 (cette semaine, ou bloque un revenu), P2 (ce mois), P3 (quand il y a du temps). **Attend** : les actions à faire avant celle-ci (relation vers la base elle-même ; **Débloque** en est l'inverse, tenu par Notion). Les 47 actions ouvertes du 09/12 ont été classées par la session ; les dépendances viennent de leur texte (« une fois… », « dès que… », « avant l'ouverture »). Le rapport du matin classe les nouvelles et ne change jamais une valeur déjà posée : ce que tu corriges dans Notion reste.
+- **Carte du portefeuille** : projets en lignes, types en colonnes, le nombre d'actions par case (plus la case est claire, plus il y en a ; « P1 » quand elle en contient), puis Total, P1 et Attendent. Un clic sur un projet, un type ou une case filtre les blocs dessous ; un second clic l'enlève.
+- **Filtres** : priorité (P1, P2, P3), « Attendent une autre action », et « Grouper par » priorité ou type (gardé dans le navigateur, clé `pilotage.backlogGroupe`). « Effacer les filtres » remet tout à zéro.
+- **Un bloc par projet** (le plus de P1 d'abord, Pilotage en dernier) : décision, comptes, puis les actions rangées par priorité (ou par type), avec leur référence (mêmes A1, A2… que ta liste), leur type, qui agit, l'échéance ou le retard, « Attend A31 » (en ambre tant qu'elle n'est pas faite) et « Débloque A6 ». Une action qui attend encore est en pointillés. Le nom du projet en tête du titre n'est pas répété ; le titre entier est dans le détail. Un clic ouvre le détail, avec une partie « Dépendances ».
+- **Fil des dépendances**, sous chaque bloc qui en a : les actions reliées, de gauche (n'attend rien) à droite ; un point cyan pour ce qui est prêt et débloque la suite, un cercle vide pour ce qui attend, gris pour ce qui est déjà fait (lu sur 14 jours). Un lien vers un autre projet apparaît chez les deux, avec le point de couleur de l'autre projet.
+- **Ailleurs** : la vue Micro et ta liste montrent la priorité (et le type dans Micro) et « Attend A31 » ; Geri reçoit la priorité, le type et les dépendances de chaque action, plus une partie « BACKLOG », et cite d'abord ce qui débloque la suite.
+- Calculs : `PC.backlog` et `PC.filtrerBacklog` dans `pilotage.js` (testés dans `outils/pilotage.test.mjs`) ; dessin : `backlog.js`. Le relais sert Type sous le nom `typologie` (« type » distingue déjà une action d'un jalon dans le plan), `priorite`, `attend` et `debloque`.
+- Une copie de GERI installée avant le 09/12/2026 reçoit Type, Priorité et Attend (et Débloque) sur sa base Actions en relançant le workflow « Installer GERI » : seules les propriétés absentes sont ajoutées. Sans elles, la vue range tout sous « Non classé ».
 
 ## Connexions du pilotage
 
@@ -183,9 +196,10 @@ Si le mot de passe du site change : `PILOTAGE_MDP='…' node outils/empreinte-ia
 
 - `index.html` : la page, son écran d'accès et le panneau de l'assistant.
 - `app.js` : calculs et dessins, repris du tableau de bord Claude, plus la gouvernance, la traction, les revenus (encaissé et gagné non versé) et une couleur par projet (`couleurProjet`).
-- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion et états des revenus, projet de chaque ligne du briefing et filtres, plan daté et fil des actions).
+- `pilotage.js` : calculs partagés par le tableau et Geri (liste et références, traction, gouvernance, sources, simulation, fusion et états des revenus, projet de chaque ligne du briefing et filtres, plan daté et fil des actions, backlog).
 - `tableau.js` : la page Tableau plus lisible (sections et blocs repliables, sommaire collant, filtres du briefing et de ta liste, lignes longues, pastilles, mémoire du navigateur).
 - `plan.js` : la page « Plan et actions » (navigation entre les pages, vues macro et micro).
+- `backlog.js` : la vue « Backlog » de la page « Plan et actions » (carte projets × types, blocs par projet, fils des dépendances).
 - `detail.js` : le panneau de détail d'une action ou d'un jalon.
 - `dash-shim.js` : fournit les données déchiffrées à `app.js`.
 - `acces.js` : téléchargement, déchiffrement et mémorisation du mot de passe.

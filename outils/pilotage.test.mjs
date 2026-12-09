@@ -361,3 +361,55 @@ test('ta liste : filtres par projet, qui, retard et recherche ; compteurs des pu
   assert.equal(f.retard, 2);
   assert.equal(f.affichees, 2);
 });
+
+test('backlog : type, priorité, dépendances, blocs par projet et fils', () => {
+  const b = [
+    { id: 'aaaa-1', titre: 'Vérifier les frais', projet_id: 'enage-cars', qui: 'Toi', impact: 'Vérification', statut: 'À faire', typologie: 'Commercial', priorite: 'P2' },
+    { id: 'aaaa-2', titre: 'Décider de la flotte', projet_id: 'enage-cars', qui: 'Toi', impact: 'Décision', statut: 'À faire', typologie: 'Stratégie', priorite: 'P2', attend: ['aaaa1'] },
+    { id: 'bbbb-1', titre: 'Fusionner 105', projet_id: 'videos-ia', qui: 'Toi', impact: 'Revenu', statut: 'À faire', typologie: 'Dev', priorite: 'P1', echeance: '2026-11-15' },
+    { id: 'bbbb-2', titre: 'Avant l’ouverture', projet_id: 'videos-ia', qui: 'Toi', impact: 'Vérification', statut: 'À faire', typologie: 'Tech', priorite: 'P1' },
+    { id: 'bbbb-3', titre: 'Prospection', projet_id: 'videos-ia', qui: 'Toi', impact: 'Revenu', statut: 'À faire', typologie: 'Commercial', priorite: 'P1', attend: ['bbbb-1', 'bbbb-2'] },
+    { id: 'cccc-1', titre: 'Relancer les vidéos', projet_id: 'sauvermonepargne', qui: 'Toi', impact: 'Revenu', statut: 'À faire', typologie: 'Marketing', priorite: 'P2', attend: ['bbbb-1'] },
+    { id: 'dddd-1', titre: 'Ranger Notion', projet_id: 'sauvermonepargne', qui: 'Session du projet', statut: 'Fait', faite: '2026-11-14', typologie: 'Tech' },
+    { id: 'dddd-2', titre: 'Alléger la page', projet_id: 'trader5', qui: 'Session du projet', statut: 'À faire', typologie: 'Tech', priorite: 'P3', attend: ['dddd-1', 'zzzz-inconnue'] },
+    { id: 'eeee-1', titre: 'Sans classement', projet_id: null, qui: 'Toi', impact: 'Décision', statut: 'À faire' },
+  ];
+  const bl = P.backlog(b, projets, { jour: JOUR });
+  assert.deepEqual(bl.resume, { total: 8, projets: 5, p1: 3, bloquees: 3, debloquantes: 3, non_classees: 1, sans_priorite: 1, entre_projets: 2 });
+  assert.deepEqual(bl.types, ['Stratégie', 'Commercial', 'Marketing', 'Dev', 'Tech', 'Admin', '']);
+  // Projets : le plus de P1 d'abord, « Pilotage » en dernier.
+  assert.deepEqual(bl.projets.map((p) => p.id), ['videos-ia', 'enage-cars', 'sauvermonepargne', 'trader5', 'pilotage']);
+  const sc = bl.projets[0];
+  assert.deepEqual([sc.total, sc.p1, sc.bloquees], [3, 3, 1]);
+  assert.deepEqual(sc.par_type.Commercial, { n: 1, p1: 1 });
+  // Dans un bloc : priorité, puis ce qui n'attend rien avant ce qui attend.
+  assert.deepEqual(sc.actions.map((a) => a.titre), ['Fusionner 105', 'Avant l’ouverture', 'Prospection']);
+  const fus = sc.actions[0], pro = sc.actions[2];
+  assert.equal(pro.bloquee, true);
+  assert.deepEqual(pro.attend.map((x) => x.titre), ['Fusionner 105', 'Avant l’ouverture']);
+  assert.deepEqual(fus.debloque.map((x) => x.titre).sort(), ['Prospection', 'Relancer les vidéos']);
+  // Une action attendue déjà faite lève le blocage ; une inconnue disparaît.
+  const all = bl.projets.find((p) => p.id === 'trader5').actions[0];
+  assert.equal(all.bloquee, false);
+  assert.deepEqual(all.attend.map((x) => [x.titre, x.faite]), [['Ranger Notion', true]]);
+  // Les tirets des identifiants Notion ne comptent pas.
+  assert.equal(bl.projets.find((p) => p.id === 'enage-cars').actions[1].bloquee, true);
+  // Fils : la chaîne de Scene Comet passe aussi chez sauvermonepargne.
+  assert.equal(sc.chaines.length, 1);
+  const ch = sc.chaines[0];
+  assert.deepEqual(ch.projets.sort(), ['sauvermonepargne', 'videos-ia']);
+  assert.deepEqual(ch.noeuds.map((n) => [n.titre, n.profondeur, n.etat]), [
+    ['Fusionner 105', 0, 'prete'], ['Avant l’ouverture', 0, 'prete'], ['Prospection', 1, 'bloquee'], ['Relancer les vidéos', 1, 'bloquee']]);
+  assert.equal(ch.colonnes, 2);
+  assert.equal(ch.aretes.length, 3);
+  assert.deepEqual(bl.projets.find((p) => p.id === 'trader5').chaines[0].noeuds.map((n) => n.etat), ['faite', 'prete']);
+  // Filtres.
+  assert.deepEqual(P.filtrerBacklog(bl, { priorite: 'P1' }).map((p) => [p.id, p.actions.length]), [['videos-ia', 3]]);
+  assert.deepEqual(P.filtrerBacklog(bl, { bloquees: true }).map((p) => p.id), ['videos-ia', 'enage-cars', 'sauvermonepargne']);
+  assert.deepEqual(P.filtrerBacklog(bl, { type: '-' }).map((p) => p.id), ['pilotage']);
+  assert.deepEqual(P.filtrerBacklog(bl, { type: 'Tech', projet: 'videos-ia' }).map((p) => p.actions.map((a) => a.titre)), [['Avant l’ouverture']]);
+  // Une boucle dans Notion ne fait pas planter le calcul.
+  const boucle = P.backlog([{ id: 'x', titre: 'X', statut: 'À faire', attend: ['y'] }, { id: 'y', titre: 'Y', statut: 'À faire', attend: ['x'] }], [], { jour: JOUR });
+  assert.equal(boucle.chaines.length, 1);
+  assert.equal(boucle.resume.bloquees, 2);
+});
